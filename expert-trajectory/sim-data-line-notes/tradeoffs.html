@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>效果、成本、合规 · 仿真数据产线</title>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html" aria-current="page">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">这一章只摆取舍，不指定供应商。价格页没有打开，所以不写许可费数字。备忘录未读到。显存数字来自本次打开的 README 和 NVIDIA 课程页，不是备忘录摘录。</p>
+  <main class="wrap">
+    <p class="kicker">效果、成本、合规</p>
+    <h1>三条轴一起看，才会知道哪一项先挡路</h1>
+    <p class="judgment"><span>判断</span>效果问的是策略是否真在学该学的事；成本问的是人、卡和许可哪一项先被打满；合规问的是这批数据离开内部之后还能否用。三项可以同时不满足，没有一个选项在三项上都占优。</p>
+
+    <h2>效果：环境有没有在训练或评测要紧的策略</h2>
+    <p class="judgment"><span>判断</span>条数和画面都不证明效果。要看验证器紧不紧、必须失败的例子会不会被放行，以及覆盖的是短原子动作还是任务真正难的那一段。</p>
+    <div class="cols">
+      <article>
+        <h3>验证器紧，模型分数就低</h3>
+        <p>Gym-Anything 的测试任务上，前沿模型成功率为 0。作者同时写，审计抓到过「没扫的货架得分更高」和「正当进球被判出界」。紧的验证器让榜看起来差，松的验证器让产线看起来已完成。</p>
+      </article>
+      <article>
+        <h3>覆盖不等于可操作</h3>
+        <p>RoboSimReady 的房间可以加载，机器人常常够得到目标，开门却很少成功：3,213 次开门尝试里 89 次成功，这是作者对公开房间的汇总。看起来完整的房间，策略学到的可能只是走近。</p>
+      </article>
+      <article>
+        <h3>规模大的一套，难的仍窄</h3>
+        <p>RoboUniverse 有一万个以上环境，作者仍写布料几乎不随模型变强而变好，约 80% 的前沿模型失败发生在已经接触之后。作者也写场景简化、长程任务不是当前重点。条数覆盖的是短操作的多样性，不是长任务。</p>
+      </article>
+    </div>
+    <p>效果上的取舍：</p>
+    <ul>
+      <li>二元终局分（RoboUniverse 的评测）更接近「这道题过不过」。过程分（Gym-Anything 的要求）更接近「强化学习有没有梯度」。选二元分会让自动评测好做，选过程分会让奖励本身更难审。</li>
+      <li>从视频重建，覆盖的是已有演示里的操作；从经济或职业数据选题（Gym-Anything 用美国 GDP 与职业任务选 120 类、建成 25 类），覆盖的是尚未被现成引擎支持的现象。前者容易对上真机视频，后者更容易做出引擎里本来没有的物理，也更容易做出无人用过的任务。</li>
+      <li>像素世界模型可以很快给出可看的过程。DeepMind 自己写 Genie 4 的物体恒存和复杂物理仍不稳定。若验证器只能看画面，效果无法和物理状态验证器比较。</li>
+    </ul>
+    <p><span class="tag tag-infer">推断</span>第一批种子要回答的效果问题只有一个：验证器是否会拒绝必须失败的例子，并且至少有一条策略或参考控制器能在复位后合法完成。在这之前增加条数，增加的是未验收的场景。</p>
+
+    <h2>成本：人的时间、卡、许可、生成和训练不是同一笔账</h2>
+    <p class="judgment"><span>判断</span>编码智能体降低的是逐条搭场景的专家时间，没有取消专家时间。生成场景的卡和训练策略的卡，在 Isaac 这条路上还可能不是同一种卡。</p>
+
+    <h3>人还在回路里</h3>
+    <p>RoboSimReady 报告，人类专家用与智能体相同的观察，在 45 分钟内修好的样本可以通过全部就绪和机器人测试。<span class="tag tag-author">作者自报</span>这说明失败不是要求本身做不到，而是智能体常停在中途。RoboUniverse 的 500 道留出题由 10 位专家按四条核过。Gym-Anything 用多轮审计代替一次生成。</p>
+    <p><span class="tag tag-infer">推断</span>成本模型应写成：智能体出草稿，人审种子和必须失败的例子。人时近于零的假设，与这些论文的做法不符。</p>
+
+    <h3>显存和磁盘，按打开的页面记</h3>
+    <div class="table-scroll">
+      <table>
+        <caption>只记本次打开的页面。没有把它们合成一条「业界配置」。</caption>
+        <thead>
+          <tr><th>来源</th><th>写了什么</th><th>使用时要注意</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>SimFoundry README</td>
+            <td>阶段按显卡 90% 预算显存。24 GiB 与 96 GiB 都在说明范围内。第 7 阶段网格默认约 29 GiB，24 GiB 卡需低显存开关。完整安装约 250 GB 磁盘。</td>
+            <td>这是重建场景的成本，不是 Isaac Lab 里并行训练的成本。训练代码仓库写明尚未发布。</td>
+          </tr>
+          <tr>
+            <td>NVIDIA 的 GR00T 课程页，声明跟随 Isaac Sim 6.0 的 x86_64 工作站要求</td>
+            <td>显存最低 16 GB、推荐 16 GB、理想 48 GB。没有 RT Core 的 GPU（文中举例 A100、H100）不支持 Isaac Sim。内存最低 32 GB。Isaac Lab 和大场景可能再要更多。</td>
+            <td>本次没有另开一份标题就是「Isaac Sim 6.0 系统要求」的独立页面，数字以该课程页为准。</td>
+          </tr>
+          <tr>
+            <td>Microduck 技术帖正文</td>
+            <td>一次坡道适应：4,096 个并行环境，一块 RTX PRO 6000 Blackwell 工作站 GPU。</td>
+            <td>这是训练行走策略的并行度，不是生成一万个操作场景的配方。页首人工智能摘要可能不完整；该数字也在正文。</td>
+          </tr>
+          <tr>
+            <td>RoboUniverse 论文</td>
+            <td>监督微调约 1,500 个等效 H100 小时，训练的是语言模型主干。</td>
+            <td>这是训练智能体的账，不是渲染 Isaac 的账。</td>
+          </tr>
+          <tr>
+            <td>RoboSimReady 实验协议</td>
+            <td>Isaac 会话：1 GPU、12 CPU、48 GB 内存。MuJoCo 会话：4 CPU、12 GB，无 GPU。</td>
+            <td>作者的沙箱，不是产品最低配置。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><span class="tag tag-infer">推断</span>若环境生成绑在 Isaac Sim 上，而策略或语言模型的训练想用没有 RT Core 的 H100，两笔算力要分开采购。把「有 H100 集群」当成也能渲染 Isaac，与上述课程页冲突。</p>
+
+    <h3>生成成本和训练成本</h3>
+    <p>RoboUniverse 已报告的后训练是监督微调，作者把在线强化学习写成环境开放之后的用途，不是这篇里已经跑完的阶段。Gym-Anything 展示的学习主要是上下文里多次尝试、特权状态当教练、以及代码策略产演示再训练小策略，不是文中那种百万次试验的传统强化学习。Microduck 帖写的是 Isaac Lab 里的强化学习，规模是一条机器人、一类地形。</p>
+    <p><span class="tag tag-infer">推断</span>「先生成再强化学习」里，后半段的算力在这些公开结果里大多还没发生。预算如果只按生成场景来估，会漏掉训练；如果按传统强化学习的百万次试验来估，又会高过这些论文实际报告的阶段。</p>
+
+    <h3>许可的钱</h3>
+    <p>Isaac Sim 许可常见问题页写：内部研发不需要按人头收费；只出售内部跑出来的视频、报告或数据集，不因此需要 NVIDIA AI Enterprise；把带 Omniverse Kit 的 Isaac Sim 作为应用或服务交给第三方，则需要。定价页本次没有打开，所以不写价格。<span class="tag tag-open">未核实</span></p>
+    <p>SimFoundry 自身源码是 Apache 2.0，可选模型另有门禁和非商业条款。那部分是否要另付许可，取决于具体模型和用途，清单未逐条打开。</p>
+
+    <h2>合规：源视频、第三方资产、引擎协议是三道门</h2>
+    <p class="judgment"><span>判断</span>引擎允许内部使用，不等于源视频允许训练，也不等于第三方网格允许转售。三道门要分别写「能」或「不能」。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>门</th><th>本次能说的</th><th>不能从页面里推出的</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>源视频权利</td>
+            <td>RoboUniverse 写明使用 DROID、BridgeData V2、BC-Z、RT-1 等演示来重建场景。重建物是新的仿真文件，不是视频文件本身。</td>
+            <td>各数据集是否允许商业训练、再分发衍生场景：<span class="tag tag-open">未核实</span>。不能用「论文用了」代替许可。</td>
+          </tr>
+          <tr>
+            <td>第三方资产与模型</td>
+            <td>SimFoundry 可选接入需申请的模型，并声明部分组件非商业或仅研究。Microduck 帖把 SimReady Central Library 写成免费且无需申请。Isaac 文档写 NVIDIA 提供的模型和纹理适用另一份附加许可。</td>
+            <td>某一具体网格能不能放进要出售的数据包，要看那一份资产的协议，不能看库的营销句。</td>
+          </tr>
+          <tr>
+            <td>Isaac Sim 与 Omniverse</td>
+            <td>常见问题页：源码 Apache 2.0；运行还要 Kit 与资产。内部使用、出售仿真产出的数据、出售自己的 USD 让对方在自己的 Isaac 上跑，页面写明不因此需要 AI Enterprise。整套安装交付给客户则需要。</td>
+            <td>这不自动允许把 NVIDIA 资产再许可给别人。附加许可全文本次只打开了常见问题页，没有通读协议正文。<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>非商业与商业</td>
+            <td>SimFoundry README 把「NVIDIA 源码可商用」和「可选组件可能不可商用」写在相邻段落。</td>
+            <td>仓库根上的 Apache 徽章不能覆盖可选权重。单元卡上要写清这一条场景实际调用了哪些权重。</td>
+          </tr>
+          <tr>
+            <td>训练权与转售权</td>
+            <td>Isaac 常见问题页把「内部跑仿真并出售数据集」与「转售 Isaac 本身」分开。</td>
+            <td><span class="tag tag-infer">推断</span>出售数据集仍要另过源视频和第三方资产这两道门。引擎这一关通过，不代表数据包可以卖。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>放在一起时，常见的冲突</h2>
+    <div class="table-scroll">
+      <table>
+        <caption>每一行都是取舍，不是建议选边。</caption>
+        <thead>
+          <tr><th>若偏向这边</th><th>效果上</th><th>成本上</th><th>合规上</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Isaac 路线（RoboUniverse、Microduck 所用）</td>
+            <td>有传感器渲染和大量现成机器人栈。验证器可以读仿真状态。</td>
+            <td>需要带 RT Core 的卡。课程页写 A100、H100 不支持 Isaac Sim。并行训练的显存按场景再加。</td>
+            <td>内部研发页面写明可用。把仿真器当作服务交付要另谈 AI Enterprise。资产许可单独算。</td>
+          </tr>
+          <tr>
+            <td>MuJoCo 或自建引擎接口（RoboSimReady 的另一轨；Gym-Anything 允许各仿真自选引擎）</td>
+            <td>RoboSimReady 里两边都会在不同关卡失败，没有一边全面更好。CPU 上的接触和原生软体是另一种能力边界。</td>
+            <td>RoboSimReady 的 MuJoCo 沙箱不要求 GPU。换引擎意味着验证器和资产格式重写。</td>
+            <td>本次没有打开 MuJoCo 的商业许可页。<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>从真视频重建</td>
+            <td>任务来自做过的操作，容易和源演示对照。RoboUniverse 作者写复杂铰链仍恢复不好。</td>
+            <td>感知模型和资产库是生成成本。人要审与视频是否同一任务。</td>
+            <td>源视频许可是第一道门。</td>
+          </tr>
+          <tr>
+            <td>从描述把缺的物理写出来</td>
+            <td>能覆盖现成引擎没有的现象。Gym-Anything 同时表明，不审计就会用动画冒充物理。</td>
+            <td>审计轮次是人可读的证据，也是智能体调用次数。</td>
+            <td>若引用真实零件数据表或扫描，那些材料另有许可。</td>
+          </tr>
+          <tr>
+            <td>先堆条数</td>
+            <td>未过必须失败测试的验证器会被复制。覆盖表会变长，可操作的任务不一定变多。</td>
+            <td>生成账单先发生，返工时人时被放大。</td>
+            <td>许可没写清的资产会被复制进整个批次。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">这些冲突要写进项目的「待明确」，而不是在技术调研末尾消掉。写法见<a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>。</p>
+    <footer class="footer"><a href="/expert-trajectory/sim-data-line-notes/writing.html">下一章：怎么开工，怎么写</a></footer>
+  </main>
+</body>
+</html>

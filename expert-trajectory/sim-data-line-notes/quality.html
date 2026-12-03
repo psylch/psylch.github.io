@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>质量条 · 仿真数据产线</title>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html" aria-current="page">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">没有一份行业标准。下表的「必须 / 加分」是为这条产线做的推断，依据是本次打开的论文自己怎么检查环境。备忘录未读到，所以这不是备忘录里的质量条。</p>
+  <main class="wrap">
+    <p class="kicker">好数据与好环境</p>
+    <h1>能当质量条用的，是写得成程序的条件</h1>
+    <p class="judgment"><span>判断</span>好环境不是看起来像真的。好环境是：别人能复位、能用声明过的动作去行动、成功和失败由物理状态或引擎文件判定，而且许可写得清。</p>
+
+    <h2>论文各自立了什么，没有合成一个标准</h2>
+    <p>Gym-Anything 写明，据作者所知没有公认的「好仿真」定义，于是自列十条仿真条件和六条任务条件。十条覆盖：物理真实到任务需要的程度、画面真实、与真实活动相关、参数有出处；动态说得通且所需交互做得到；跑得够快、能配置、有文档；合法动作不能把仿真弄出非有限数或不可能状态。六条任务条件覆盖：任务像一件对人说的工作、场景配得上、验证器确定且来自物理状态且不用视觉语言模型当裁判、辅助演示能证明做得到、奖励给过程分也给一切合法解法满分、难度有梯度。</p>
+    <p>RoboSimReady 把「仿真就绪」写成门槛：能无界面加载、3 秒静止滚动不深穿模且状态有限、自由物体抬高 5 厘米落下后仍守这些限制、可接触表面有碰撞、自由物体质量说得通、软物是引擎原生可变形体、物体清单能对上身体。外观指标另计。故意弄坏的对照（没有碰撞的桌子、没有关节的抽屉、50 千克的物体、脚本运动等）用来确认评测器会拒绝它们。</p>
+    <p>RoboUniverse 的一个环境是指令、Isaac 场景、控制接口、验证器。质量保证查三件事：与源视频在任务语义和完成方式上相符、复位后参考控制器能重放、验证器既拒绝失败也接受另一种合法策略。专家再按四条看留出的 500 题：指令清楚、场景和物理参数说得通、复位后参考控制器能完成、验证器不误判。</p>
+    <p>SimFoundry 的产物是带物理参数的 OmniGibson 场景、cousin 变体和任务提案。README 把「策略训练代码」标成尚未发布，所以它目前公开验收的是场景能不能进仿真，不是一份已公开的强化学习数据规格。</p>
+
+    <h2>必须有的</h2>
+    <p class="judgment"><span>判断</span>缺了下面任一项，这份东西还不能叫做可交付的数据或环境单元。加进「必须」是推断：因为没有它，后面的训练或评测无法由别人重复。</p>
+    <div class="table-scroll">
+      <table>
+        <caption>必须项。右列区分页面里有的事实，和放到必须栏的推断。</caption>
+        <thead>
+          <tr><th>因素</th><th>页面里怎么出现</th><th>放进必须的理由</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>能复位到声明的初始状态</td>
+            <td><span class="tag tag-fact">页面所述</span>RoboUniverse 要求复位后重放；Gym-Anything 的尝试从任务初始状态开始；RoboSimReady 要求静止且可重复加载。</td>
+            <td><span class="tag tag-infer">推断</span>不能复位，就没有可比较的回合，强化学习或自动评测都无从谈起。</td>
+          </tr>
+          <tr>
+            <td>自动判分读物理状态或原生文件，不读截图相似度</td>
+            <td><span class="tag tag-fact">页面所述</span>Gym-Anything 禁止用视觉语言模型当验证器。RoboSimReady 写明外观不决定通过，视觉语言模型不下判决。RoboUniverse 的验证器看最终仿真状态，奖励是 0 或 1。</td>
+            <td><span class="tag tag-infer">推断</span>截图像，只说明渲染过关。RoboSimReady 的房间可以很像，机器人仍然开不了门。</td>
+          </tr>
+          <tr>
+            <td>验证器有必须失败的例子，而且真的失败了</td>
+            <td><span class="tag tag-fact">页面所述</span>Gym-Anything 的任务审计用构造状态抓误放和误杀，例如没动过的货架得分高于扫了一部分。RoboSimReady 用弄坏的孪生资产检查评测器。RoboUniverse 要求验证器拒绝典型失败、接受另一种合法做法。</td>
+            <td><span class="tag tag-infer">推断</span>只准备「做对了应该通过」的例子，发现不了放水的验证器。必须失败的例子是质量条的一部分，不是附加测试。</td>
+          </tr>
+          <tr>
+            <td>动作空间写明是引擎指令，还是点击或像素操作</td>
+            <td><span class="tag tag-fact">页面所述</span>RoboUniverse 的公开接口是关节目标，不提供逆运动学。Gym-Anything 的策略发关节、末端、力矩或按键式指令，不能直接改物体位姿。Genie 4 的交互是键盘、镜头和文字，推动的是画面。</td>
+            <td><span class="tag tag-infer">推断</span>不写明动作空间，就不知道训练出来的是机器人策略，还是会点界面的代理。两者不能放进同一批数据。</td>
+          </tr>
+          <tr>
+            <td>许可边界写在单元上</td>
+            <td><span class="tag tag-fact">页面所述</span>SimFoundry 源码是 Apache 2.0，同时声明可选组件可以是非商业或仅研究。Isaac Sim 文档把源码和 Omniverse Kit、资产分成两套协议。RoboUniverse 使用多份公开机器人数据集，那些数据集的许可证本次没有逐份打开。</td>
+            <td><span class="tag tag-infer">推断</span>没有许可记录的单元，不能进入后面的扩量。商业使用、训练、转售是三件不同的事，不能用「开源」一词盖住。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>有了更好，但不是第一批的门槛</h2>
+    <p class="judgment"><span>判断</span>下面这些决定数据好不好用、贵不贵、能不能讲迁移。缺了它们，单元仍然可以是合格的种子，只是不能拿来宣称覆盖或真机有效。</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>因素</th><th>页面里怎么出现</th><th>为什么先放在加分</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>难度分层</td>
+            <td><span class="tag tag-fact">页面所述</span>Gym-Anything 用较弱和较强模型测成功率，故意拉开梯度，并说全易或全难都缺少训练信号。RoboUniverse 按任务族报告，布料和接触后的精细控制明显更难，但没有把「梯度」写成每题的必备字段。</td>
+            <td><span class="tag tag-infer">推断</span>种子可以先固定一个难度。扩量时如果没有梯度，批量数据会堆在模型已经会或完全不会的地方。</td>
+          </tr>
+          <tr>
+            <td>数字孪生，以及 cousin 变体</td>
+            <td><span class="tag tag-fact">页面所述</span>SimFoundry 的 B 流水线对重建物体做几何、拓扑和外观变体，并称为 digital cousins。Gym-Anything 的变体改位姿、外观和物理参数，不把任务本身改掉；作者没有把这些变体叫做 cousins。</td>
+            <td><span class="tag tag-infer">推断</span>孪生回答「像不像那一个真实场景」，cousin 回答「换一批仍是同一类任务」。两件都有价值，但都依赖孪生本身先过必须项。不像的 cousin 只是另一批未验收场景。</td>
+          </tr>
+          <tr>
+            <td>声称迁移时，附上测过的仿真—真机关系</td>
+            <td><span class="tag tag-fact">页面所述</span>SimFoundry README 称仿真数据上训练的策略可以零样本到真机，训练代码未发布，表内成功率本次没有从正文抽出。RoboUniverse 报告一次 Franka 绘画。Microduck 帖有实体行走的图注，没有相关系数。Gym-Anything 的 53% 写明是仿真内。</td>
+            <td><span class="tag tag-infer">推断</span>一次演示和一组测过的相关不是同一句话。种子阶段可以不测真机，但对外说法不能把演示写成相关。</td>
+          </tr>
+          <tr>
+            <td>过程分，而不只是对错</td>
+            <td><span class="tag tag-fact">页面所述</span>Gym-Anything 要求奖励反映进度，成功为 1。RoboUniverse 评测协议给的是终止时的 0 或 1。</td>
+            <td><span class="tag tag-infer">推断</span>只做自动评测时，二元分可以够用。要做强化学习时，没有过程分会难学。这是用途差异，不是统一门槛。</td>
+          </tr>
+          <tr>
+            <td>画面真实</td>
+            <td><span class="tag tag-fact">页面所述</span>Gym-Anything 把画面真实列为条件之一。RoboSimReady 测量外观，但写明仿真就绪先于照片级真实。</td>
+            <td><span class="tag tag-infer">推断</span>画面是加分，直到任务依赖外观（例如要读一个条码）。默认不要用画面分代替物理检查。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>一条单元过质量条时长什么样</h2>
+    <p>下面是把必须项收成一次检查的写法，供<a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>里的规格卡使用。它不是标准文本。</p>
+    <ol>
+      <li>无界面加载成功，引擎和版本写在卡上。</li>
+      <li>复位两次，初始状态一致到卡上声明的精度。</li>
+      <li>动作空间列出允许的指令和明确禁止的捷径：改质量、瞬移物体、直接写成功标志、在判分前重置。</li>
+      <li>验证器的输入是状态或引擎量，不是截图分数。至少三个必须失败的例子被判失败，至少一个另一种合法做法被判成功。例子要具体，例如物体穿进支撑面、物体被脚本挪到目标、中途瞬移。</li>
+      <li>许可栏写清源视频、第三方网格或模型、引擎附加组件，各能用于内部训练、交付客户、还是转售。写「待查」也算填写，不能留空。</li>
+    </ol>
+    <p class="note"><strong>还没放进质量条的。</strong>备忘录若有额外条款，这里没有。Isaac 的显存和许可证放在<a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">成本与合规</a>，因为它们决定能不能开工，但不定义一个单元好不好。</p>
+    <footer class="footer"><a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">下一章：效果、成本、合规</a></footer>
+  </main>
+</body>
+</html>

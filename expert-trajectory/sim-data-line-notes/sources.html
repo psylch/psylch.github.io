@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>来源 · 仿真数据产线</title>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html" aria-current="page">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">备忘录文件没有出现在工作目录中，因此下面没有一条来自备忘录。若备忘录的判断与这些页面不同，以备忘录为准，本站尚未纳入。</p>
+  <main class="wrap">
+    <p class="kicker">来源与边界</p>
+    <h1>这些页面被打开过，那些没有</h1>
+    <p class="judgment"><span>判断</span>只有列在「打开过」里的页面，才能支撑笔记中的技术句子。检索结果、二手综述和未点开的正文，一律不算。</p>
+
+    <h2>打开过</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>材料</th><th>在笔记里支撑什么</th><th>地址</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Gym-Anything for Robotics，Aggarwal 与 Welleck，2026-10 预印本</td>
+            <td>编码智能体写仿真与任务、十条与六条自定标准、200 个环境、测试任务成功率、π<sub>0.5</sub> 的仿真内结果</td>
+            <td><a href="https://arxiv.org/abs/2610.40565">arxiv.org/abs/2610.40565</a>。论文给出的项目页 <a href="https://gym-anything.github.io/robotics/">gym-anything.github.io/robotics</a> 本次没有单独打开</td>
+          </tr>
+          <tr>
+            <td>RoboSimReady，Li 等，预印本</td>
+            <td>就绪协议、43/100、弄坏的对照、人在 45 分钟内可修好、两套引擎的沙箱</td>
+            <td><a href="https://arxiv.org/abs/2612.00957">arxiv.org/abs/2612.00957</a>。论文给出的项目页 <a href="https://robosimready.github.io/">robosimready.github.io</a> 本次没有单独打开</td>
+          </tr>
+          <tr>
+            <td>RoboUniverse-10K，Liu 等，2026-11-23 预印本。机构含 Einsia</td>
+            <td>10,807 个环境、隐藏验证器、监督微调而非已完成的在线强化学习、作者写明的局限</td>
+            <td><a href="https://arxiv.org/abs/2611.31002">arxiv.org/abs/2611.31002</a>。论文元数据中的主页是 <a href="https://lab.einsia.ai/robo-universe/">lab.einsia.ai/robo-universe</a>，该站页面本次没有单独打开</td>
+          </tr>
+          <tr>
+            <td>SimFoundry README 与仓库</td>
+            <td>三条流水线、显存与磁盘、训练代码未发布、Apache 2.0 与第三方限制的并存</td>
+            <td><a href="https://github.com/NVlabs/SimFoundry">github.com/NVlabs/SimFoundry</a> 的 README。README 指向的预印本 <a href="https://arxiv.org/abs/2606.28276">arxiv.org/abs/2606.28276</a> 正文未打开</td>
+          </tr>
+          <tr>
+            <td>NVIDIA 技术帖，Microduck，2026-10-23</td>
+            <td>一次从提示到 Isaac Lab 的流程；正文中的 4,096 并行环境；实体行走的图注</td>
+            <td><a href="https://developer.nvidia.com/blog/using-ai-agents-to-teach-robots-like-microduck-to-walk-in-simulation/">developer.nvidia.com 该帖</a></td>
+          </tr>
+          <tr>
+            <td>DeepMind，Genie 4，2026-10-27</td>
+            <td>像素与音频世界模型、研究预览、机器人例子是字幕驱动、作者列出的限制</td>
+            <td><a href="https://deepmind.google/blog/genie-4-a-new-generation-of-world-simulation/">deepmind.google 该博文</a></td>
+          </tr>
+          <tr>
+            <td>Isaac Sim 许可常见问题</td>
+            <td>内部研发、出售仿真产出、把 Kit 当服务交付，三件事的区分</td>
+            <td><a href="https://docs.isaacsim.omniverse.nvidia.com/latest/common/license-faq.html">许可常见问题</a></td>
+          </tr>
+          <tr>
+            <td>NVIDIA GR00T 课程的前提页</td>
+            <td>页面声明这些数字跟随 Isaac Sim 6.0 工作站要求：显存档、无 RT Core 的 A100 / H100 不支持</td>
+            <td><a href="https://docs.nvidia.com/learning/physical-ai/gr00t-e2e-workflow/latest/getting-started/prerequisites.html">课程前提</a></td>
+          </tr>
+          <tr>
+            <td>微软研究院 CaP-X 页面，2026-03</td>
+            <td>编码智能体在已有环境中控机器人。不把它写成场景产线</td>
+            <td><a href="https://www.microsoft.com/en-us/research/publication/cap-x-a-framework-for-benchmarking-and-improving-coding-agents-for-robot-manipulation/">微软研究院该页</a></td>
+          </tr>
+          <tr>
+            <td>星连资本对无限镜元的简介</td>
+            <td>公开文字停在智能体与环境的世界模型，没有单元和验证器</td>
+            <td><a href="https://www.linkxcap.com/zh/portfolio/mirros.html">组合页</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>没有打开，所以笔记不引用其数字</h2>
+    <ul>
+      <li>附件中的研究备忘录。路径在环境里不存在。</li>
+      <li>SimFoundry 论文正文、第三方许可清单、README 里那张仿真到真机表的具体百分比。</li>
+      <li>Isaac Sim 附加许可的全文、NVIDIA AI Enterprise 的价格。</li>
+      <li>MuJoCo 的商业许可页。</li>
+      <li>DROID、BridgeData V2、BC-Z、RT-1 及其他被 RoboUniverse 点名的数据集许可。</li>
+      <li>RoboTwin 2.0、RoboCasa365、AutoBio 的正文。笔记只转述 Gym-Anything 参考文献对会议的标注。</li>
+      <li>NeurIPS 2026 与 CoRL 2026 的会议录。</li>
+      <li>OpenAI、Anthropic、Meta、Physical Intelligence 是否另有内部产线的官方说明。</li>
+      <li>MolmoBot 正文。微软研究院检索结果指向它，技术站点指向 Allen Institute，数字未纳入。</li>
+      <li>无限镜元除上述组合页以外的产品文档。</li>
+    </ul>
+
+    <h2>标记怎么用</h2>
+    <ul>
+      <li><span class="tag tag-fact">页面所述</span>打开过的页面里有的陈述。</li>
+      <li><span class="tag tag-author">作者自报</span>成功率、条数、耗时、并行环境数。笔记没有复现实验。</li>
+      <li><span class="tag tag-infer">推断</span>从这些页面推到「必须项」「产线顺序」或「卡要分开买」。不是原文结论。</li>
+      <li><span class="tag tag-open">未核实</span>列在上一节，或页面只说了部分。</li>
+    </ul>
+    <p>arXiv 的 HTML 转换可能有排版误差。数字取自打开时读到的 HTML 正文。若与 PDF 不一致，以 PDF 为准，笔记尚未逐页对过 PDF。<span class="tag tag-open">未核实</span></p>
+    <footer class="footer">整理日期 2026-12-03。个人笔记，不代表上述任何机构。</footer>
+  </main>
+</body>
+</html>

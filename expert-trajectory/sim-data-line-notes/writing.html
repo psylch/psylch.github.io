@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>怎么开工，怎么写 · 仿真数据产线</title>
+  <script type="module" crossorigin src="/expert-trajectory/sim-data-line-notes/assets/writing-CGR399wk.js"></script>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html" aria-current="page">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">这一章是笔记的中心。示例里的空格留给项目填写。凡是写成「已决定」的句子，都只是示例，不是技术结论。事实边界仍以前面三章为准。</p>
+  <main class="wrap">
+    <p class="kicker">产品经理怎么开工</p>
+    <h1>先写清一个单元，再谈产线</h1>
+    <p class="judgment"><span>判断</span>数据规模化产线的产品不是场景数量。产品是一套能重复交出合格单元的做法。第一份文件只写目标、这一轮要做的事、以及单独成节的待明确。</p>
+
+    <ul class="toc">
+      <li><a href="#product">产品是什么</a></li>
+      <li><a href="#unit">一个单元是什么</a></li>
+      <li><a href="#done">什么叫做完</a></li>
+      <li><a href="#first">先写什么</a></li>
+      <li><a href="#order">顺序</a></li>
+      <li><a href="#templates">可以复用的提纲</a></li>
+    </ul>
+
+    <h2 id="product">产品是数据规模化产线</h2>
+    <p class="judgment"><span>判断</span>产线的输入是任务或有权使用的观察，工人是编码智能体加上审种子的人，输出是别人不找作者也能拿去训练或评测的环境单元。</p>
+    <p>把它写成产品，是为了和三件容易混进去的东西分开：</p>
+    <ul>
+      <li>不是某一个前沿模型。模型在已发表的工作里经常是写场景或控机器人的工人，换模型不应改单元的定义。</li>
+      <li>不是某一个仿真器品牌。引擎是单元规格里的一个字段。换引擎要重写验证器和许可，但产品句子仍然是「交出合格单元」。</li>
+      <li>不是一段演示视频。视频可以是证据，不能是交付物。像素世界模型擅长的是视频，那是另一类产品。</li>
+    </ul>
+    <p>「规模化」在这句话里指同一套单元定义能重复执行，并且每重复一次仍过质量条。它不指第一周就选定一个条数。</p>
+
+    <h2 id="unit">一个可交付单元是什么</h2>
+    <p class="judgment"><span>判断</span>一个单元是一份能加载、能复位、动作空间已声明、验证器已用必须失败的例子试过、许可已填写的环境。网格文件夹和一小时录像都不是单元。</p>
+    <p>规格上固定这九栏。没有的写「无」，不知道的写「待明确」，不要省略。</p>
+    <ol>
+      <li><strong>身份。</strong>名称、任务一句话、引擎与版本、文件入口。</li>
+      <li><strong>初始状态与复位。</strong>复位谁来做，复位后哪些量必须回到起点。</li>
+      <li><strong>机器人与动作空间。</strong>允许的指令列表。明确禁止：改物理、瞬移物体、读取验证器、在提交前自行重置。</li>
+      <li><strong>给人读的任务说明。</strong>像吩咐同事，而不是验证器条件的清单。Gym-Anything 把这一点写成任务条件。</li>
+      <li><strong>验证器。</strong>读哪些物理量；什么情况成功；至少三个必须失败的例子及其实际判定。</li>
+      <li><strong>难度或任务族。</strong>种子阶段可以只有一档，但要写明是哪一档。</li>
+      <li><strong>变体。</strong>是同一个真实场景的孪生、cousin、随机位姿，还是没有变体。不要混用这三个词。</li>
+      <li><strong>许可。</strong>源视频、第三方资产、引擎附加组件，分别能否内部训练、交给客户、转售。</li>
+      <li><strong>证据。</strong>加载日志、两次复位的对照、验证器在必须失败例子上的输出。没有证据的栏视为未做。</li>
+    </ol>
+    <p><span class="tag tag-infer">推断</span>第九栏是产线和演示的分界。Microduck 那类帖子展示流程，SimFoundry 仓库还没放出训练代码，RoboUniverse 则把验证器和参考解打进任务包。对内交付时，按有没有第九栏来收，不按有没有视频来收。</p>
+
+    <h2 id="done">什么叫做完</h2>
+    <p class="judgment"><span>判断</span>这一轮做完，是种子里每个单元都过了必须项，并且成本和合规各有一句书面结论，包括「先不做」。</p>
+    <p>做完看起来是这样：</p>
+    <ul>
+      <li>单元定义写死，后面的人不能用「先放进文件夹」代替某一栏。</li>
+      <li>质量条分成必须和加分，并且每条标明是页面所述还是推断。</li>
+      <li>每个种子单元的验证器至少拒绝三个事先写好的失败，并接受一种并非参考轨迹的合法完成，如果这种完成在任务说明里是允许的。</li>
+      <li>种子少到负责人能逐条看完证据，而不是抽样看封面图。</li>
+      <li>成本门写明：人时花在审验证器还是花在生成；卡的类型是否带 RT Core；生成和训练是不是两笔账。</li>
+      <li>合规门写明三道：源视频、第三方资产、引擎。任一道是「不能」或「未查」，扩量决定就是停止。</li>
+    </ul>
+    <p>下面这些不算做完：场景网格超过某个数量、有一段政策在仿真里走动的视频、选定了模型供应商、写了明年的条数目标。</p>
+
+    <h2 id="first">先写什么</h2>
+    <p class="judgment"><span>判断</span>第一份文件控制在三块。目标写交付物和这一轮不做什么。要做的事只写下一步。没决定的放进待明确，不写进目标句。</p>
+    <p>目标句用交付物作主语，不用规模作主语。比较这两句：</p>
+    <div class="note">
+      <p><strong>可以当目标。</strong>这一轮交付少量可复位、用物理状态判分的环境种子，用来评测或训练在仿真里行动的策略。不承诺真机相关，也不承诺条数。</p>
+      <p><strong>不要当目标。</strong>先做一万个场景，再补验证器和许可。</p>
+    </div>
+    <p>第二句把<a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>里已经暴露的失败模式写成了计划：RoboSimReady 的高外观分仍可能开不了门，Gym-Anything 写过不审计就会用动画冒充物理，RoboUniverse 作者自己也写场景仍然简化。未验收就扩量，是在复制这些失败。<span class="tag tag-infer">推断</span></p>
+    <p>待明确至少先留这几问。它们来自前面三章里还不能替项目做决定的地方：</p>
+    <ul>
+      <li>用户是训练某种策略的人，还是评测编码智能体的人，还是两者。两者对过程分的要求不同。</li>
+      <li>动作空间是关节目标、末端位姿，还是允许任意引擎代码。</li>
+      <li>验证器谁写，谁审必须失败的例子。</li>
+      <li>源视频和资产的许可能不能覆盖内部训练、交付和转售。查清之前不扩量。</li>
+      <li>若引擎选 Isaac，机器有没有 RT Core。NVIDIA 课程页写没有 RT Core 的 A100、H100 不支持 Isaac Sim。</li>
+      <li>成功的对外说法停在仿真内判分，还是必须有测过的仿真—真机关系。一次演示不算后者。</li>
+    </ul>
+
+    <h2 id="order">顺序</h2>
+    <p class="judgment"><span>判断</span>顺序是单元、质量条、验证器、小种子、成本门和合规门，然后才是规模。从条数开始，会把不合格的定义复制很多份。</p>
+    <ol class="steps">
+      <li>
+        <strong>写下单元的九栏。</strong>
+        先空着内容，栏不能少。这样后面的人知道什么叫做一条。
+      </li>
+      <li>
+        <strong>写下质量条。</strong>
+        必须项和加分项分开。每一行标「页面所述」或「推断」。不要新造一套听起来像国家标准的分数。
+      </li>
+      <li>
+        <strong>先写验证器，再写场景。</strong>
+        包括必须失败的例子。用一个故意做坏的场景跑通「应当失败」。这一步没过，不生成第二份场景。
+      </li>
+      <li>
+        <strong>做一小批种子。</strong>
+        少到能逐条看证据。种子的作用是试产线，不是试容量。
+      </li>
+      <li>
+        <strong>过成本门和合规门。</strong>
+        两道门都要有结论。结论可以是「卡不合适，先换引擎或不做」或「视频许可未查，停止」。没有结论不算通过。
+      </li>
+      <li>
+        <strong>才写扩量决定。</strong>
+        写清单位是环境、轨迹还是真机任务。写清这一批相对种子多了什么，而不是只多了数量。过不了门，这一步不存在。
+      </li>
+    </ol>
+
+    <h2 id="templates">可以复用的提纲</h2>
+    <p>下面八份是空表。复制后把括号里的提示换成项目句子。示例目标已经填了一句，便于看出语气，用的时候删掉换上自己的。</p>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>1. 一页目标</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">目标
+
+交付物：少量可复位、用物理状态判分的仿真环境种子，用来评测或训练在仿真里行动的策略。
+给谁用：（训练某种策略的人 / 评测编码智能体的人 / 两者，写明哪一种策略算数。）
+这一轮做什么：把单元九栏、质量条和验证器写死，并做出人能逐条看完的种子。
+这一轮不做什么：不承诺条数，不承诺真机相关，不把演示视频当交付物，不选定唯一供应商。
+成功看起来像：每个种子单元的必须项都有证据；成本和合规各有一句结论，包括「先不做」。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>2. 这一轮要做的事</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">这一轮只做
+1. 冻结单元九栏。
+2. 把质量条写成必须 / 加分，并标明页面所述或推断。
+3. 为一个种子任务写验证器，准备至少三个必须失败的例子，跑出「应当失败」。
+4. 在验证器成立之后，做小种子，逐条留下加载、复位和判定证据。
+
+不在这一轮
+- 扩大条数
+- 更换或采购整套仿真器集群
+- 对外发布、销售数据包
+- 用画面相似度给成功打分
+
+做完的检查
+负责人可以不打开作者的聊天记录，只凭单元卡和证据重复一次复位和一次失败判定。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>3. 待明确</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">待明确
+下列各项没有结论之前，不写进目标，也不进入扩量。
+
+1. 用户是谁，策略算数的标准是仿真内判分，还是还要真机。
+2. 动作空间：关节目标、末端位姿，或允许任意引擎代码。禁止的捷径有哪些。
+3. 验证器由谁写，必须失败的例子由谁签。
+4. 源视频许可：内部训练 / 交付客户 / 转售，各是能、不能、还是未查。
+5. 第三方网格和模型：是否含非商业权重。
+6. 引擎附加协议：内部使用、出售数据、把仿真器当服务交付，哪一件在范围内。
+7. 若用 Isaac：机器是否有 RT Core。没有 RT Core 的 A100 / H100，已打开的 NVIDIA 课程页写明不支持。
+8. 过程分要不要。只做评测可以先不要；要做强化学习就回到质量条的加分项，单独决定。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>4. 单元规格卡</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">单元规格卡
+名称：
+任务一句话（对人说的，不列验证器条件）：
+引擎与版本：
+文件入口：
+
+复位：
+谁执行复位：
+复位后必须一致的量：
+
+机器人：
+允许的指令：
+明确禁止：改物理、瞬移物体、读验证器、提交前自行重置、（其他）
+
+验证器读哪些量：
+成功的定义：
+必须失败 1（例子 / 实际判定）：
+必须失败 2：
+必须失败 3：
+另一种合法做法是否应成功（若任务允许）：
+
+难度或任务族：
+变体类型：孪生 / cousin / 随机位姿 / 无
+
+许可
+源视频：
+第三方资产：
+引擎附加组件：
+内部训练：能 / 不能 / 未查
+交付客户：能 / 不能 / 未查
+转售：能 / 不能 / 未查
+
+证据路径
+加载日志：
+两次复位对照：
+失败例子输出：</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>5. 验证器说明</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">验证器
+单元：
+判定时刻：回合结束 / 每步（写明）
+输入：仿真状态中的（列出量）。不使用截图分数，不使用视觉语言模型的「看起来完成了」。
+成功：全部条件同时成立。条件写物理量与阈值。
+失败：任一条件不成立，或出现禁止捷径。
+
+必须失败的例子（先写例子，再跑）
+1. 场景未动，直接要求判成功。期望：失败。实际：
+2. 物体穿进支撑面或被脚本挪到目标。期望：失败。实际：
+3. 只完成表面位置，未满足释放、静止或接触条件中的一项。期望：失败。实际：
+
+若有过程分：进度对应哪一个物理量，怎样避免「没做事也得分」。
+若只做二元分：写明这是评测用法，不把本验证器宣称为强化学习奖励。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>6. 种子批次记录</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">种子批次
+目的：试产线，不试容量。
+条数：（少到能逐条看完。不填目标规模。）
+日期：
+审阅人：
+
+每条一行
+名称 | 加载 | 复位两次 | 三个失败例子是否都失败 | 许可三栏是否都不是空白 | 结论：留下 / 退回
+1.
+2.
+3.
+
+退回的原因要写回验证器或单元定义，而不是只重跑同一条。
+本批不记录「总共生成过多少草稿」。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>7. 成本门与合规门</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">成本门
+人时主要花在：写验证器 / 审种子 / 改智能体草稿 / 其他
+生成一台机器的约束：（引擎、是否要 RT Core、磁盘）
+训练是不是另一笔账：是 / 否。若是，卡的类型：
+这一门的结论：通过 / 阻塞。阻塞时不扩量。
+一句原因：
+
+合规门
+源视频：能 / 不能 / 未查。依据：
+第三方资产：能 / 不能 / 未查。是否含非商业权重：
+引擎：内部使用 / 出售数据 / 把仿真器当服务交付，各是能、不能或未查。
+这一门的结论：通过 / 阻塞。
+任一项为不能或未查，结论就是阻塞。
+
+两门都通过，才允许写扩量决定。只通过一门不够。</pre>
+    </div>
+
+    <div class="sheet-block">
+      <div class="sheet-head"><h3>8. 扩量决定</h3><button class="copy" type="button">复制</button></div>
+      <pre class="sheet">扩量决定
+前提：种子批次已逐条通过，成本门通过，合规门通过。缺一则本页不写。
+
+单位：环境 / 轨迹 / 真机任务（只选实际要增加的那一个）
+相对种子，这一批新增的是：（新任务族、新机器人、新难度，而不是只重复同一条）
+仍不包含：（真机相关、转售、长程任务，按待明确里还没关闭的项抄过来）
+谁有权停止：验证器一旦放行必须失败的例子，本批停止。
+复查日期：</pre>
+    </div>
+
+    <h2>写的时候怎么回到前三章</h2>
+    <ul>
+      <li>目标句里出现公司或论文名时，先看<a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>它是产线、考试、一次示范，还是相邻。相邻的不要写进交付物。</li>
+      <li>单元卡的必须项与<a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>不一致时，改卡或改质量条，并保留「推断」标记。不要另起一套分数。</li>
+      <li>成本门和合规门的句子要能指回<a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>里的那一行。指不回的数字不要写。</li>
+      <li>待明确里关闭一项，就把它从待明确移到目标或移到「这一轮不做什么」。不要让同一句话两边都在。</li>
+    </ul>
+    <footer class="footer"><a href="/expert-trajectory/sim-data-line-notes/sources.html">来源与未打开的材料</a></footer>
+  </main>
+</body>
+</html>
