@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>技术现状 · 仿真数据产线</title>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html" aria-current="page">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">备忘录未读到。下列分组是本次阅读后的推断，不是备忘录结论，也不是行业名录。数字均为作者或官方帖自报，没有复现。链接见<a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>。</p>
+  <main class="wrap">
+    <p class="kicker">技术现状</p>
+    <h1>谁做成了这条产线，谁只是相邻</h1>
+    <p class="judgment"><span>判断</span>公开材料里，已经交出来的是「编码智能体写出可重置、用仿真器状态判分的环境」。像素世界模型、以及只把自己的模型借给别人当工人的实验室，还在这条产线旁边。</p>
+    <ul class="toc">
+      <li><a href="#cut">这条线指什么</a></li>
+      <li><a href="#built">做成了产线或成套环境</a></li>
+      <li><a href="#bench">做成了考试，不是产线</a></li>
+      <li><a href="#demo">做成了一次示范流程</a></li>
+      <li><a href="#adjacent">相邻，不是这条产线</a></li>
+      <li><a href="#families">会议里的方法族</a></li>
+    </ul>
+
+    <h2 id="cut">这条线指什么</h2>
+    <p class="judgment"><span>判断</span>一条产线至少要交出环境单元：能加载、能复位、动作空间写得明白、成功与失败由程序根据物理状态判定，而不是由画面像不像来判定。</p>
+    <p>下面用这个口径把点名的各方分开。口径本身是<a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>那一章的推断，用来分类，不是某篇论文的官方定义。</p>
+
+    <h2 id="built">做成了产线或成套环境</h2>
+    <p class="judgment"><span>判断</span>三套公开工作已经用编码智能体批量做出可复位、可程序判分的环境：Gym-Anything for Robotics、RoboUniverse-10K，以及场景生成已开源、训练代码尚未放出的 SimFoundry。</p>
+
+    <div class="table-scroll">
+      <table>
+        <caption>作者自报的规模。单位各不相同，不能横比「谁更大」。</caption>
+        <thead>
+          <tr><th>工作</th><th>交出来的东西</th><th>作者自报的规模</th><th>还没交出来的</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Gym-Anything for Robotics / RoboWorld<br>卡内基梅隆，2026-10 预印本</td>
+            <td>编码智能体写仿真和任务。创建与审计对抗循环。验证器读物理状态，不用视觉语言模型当裁判。</td>
+            <td>25 个仿真，其中 25 个测试环境和 175 个训练环境。测试任务上前沿模型成功率 0%，最高平均奖励 0.06。</td>
+            <td>文中 π<sub>0.5</sub> 从 0% 到 53% 是仿真内两道礼盒任务，不是测得的真机相关。</td>
+          </tr>
+          <tr>
+            <td>RoboUniverse-10K<br>清华、Einsia 等，2026-11-23 预印本</td>
+            <td>从真实机器人视频重建 Isaac Sim 环境。每题有指令、场景、控制接口和隐藏验证器。与 Harbor 任务格式兼容。</td>
+            <td>10,807 个可重置环境；留出 500 个由专家核过的零样本题。前沿模型最高总成功率 85.8%，开源基线 2.6%–10.0%。监督微调把基座从 0.8% 提到 21.2%。</td>
+            <td>文中实验是监督微调，不是已跑完的大规模在线强化学习。作者写明场景仍简化，关节电器的动力学没有从视频里恢复好，任务偏短。</td>
+          </tr>
+          <tr>
+            <td>NVIDIA SimFoundry<br>仓库 V0，2026-08 开源</td>
+            <td>短视频到 OmniGibson 场景：分割、网格、物理参数、数字孪生的 cousin 变体、任务提案。代码许可为 Apache 2.0，仅覆盖 NVIDIA 拥有的源码。</td>
+            <td>README 自称无需人工标注、一小时内出场景。本次没有独立计时。</td>
+            <td>README 写明数据生成和策略训练代码尚未发布。仿真到真机的表在 README 里有栏，正文抽出的文字没有成功率数字。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Gym-Anything for Robotics</h3>
+    <p>作者把「好仿真」写成十条、「好任务」写成六条，并写明据他们所知此前没有公认定义。创建代理要拿出渲染、物理测量和辅助演示；四个审计代理按类检查，其中一个用合法机器人动作试图把仿真弄坏。文中这一轮的代理都是 Claude Opus 5.5，经 Claude Code 运行。动作是机器人指令（关节目标、末端运动、力矩，也提供类似按键的接口），物理只在指令执行时前进。</p>
+    <p><span class="tag tag-infer">推断</span>它更接近「从经济价值选出的物理现象，由智能体把现象写成可训练环境」，不是「把已有操作视频逐条翻成孪生」。</p>
+
+    <h3>RoboUniverse-10K 与 Einsia</h3>
+    <p>论文机构含 Einsia.AI，项目页在 Einsia 实验室站点。环境由四件东西组成：自然语言指令、Isaac Sim 场景、观测与控制接口、任务验证器。智能体只能通过公开工具行动，看不到真值状态和判分逻辑；结束时独立验证器看日志和最终仿真状态，给 0 或 1。附录写明客户端收的是关节目标，不提供逆运动学服务。</p>
+    <p>单臂来源以 DROID 为主，另有 BridgeData V2、BC-Z、RT-1 等；双臂来自 RoboDesk、RoboCOIN 等遥操作数据。这些数据集的许可证本次没有逐份打开。<span class="tag tag-open">未核实</span></p>
+    <p>真机部分是零样本在一台 Franka 上画 Einsia 标志，配有外部相机和腕部相机的过程描述。<span class="tag tag-author">作者自报</span>这是一次任务完成，文中没有给出相关系数。</p>
+
+    <h3>SimFoundry</h3>
+    <p>三条流水线：A 从视频重建，B 生成 cousin 并提案任务，C 把场景载入 OmniGibson 做冒烟、遥操作和评测。显存按显卡的 90% 预算，README 写 24 GiB 与 96 GiB 都能跑；第 7 阶段网格默认约需 29 GiB，24 GiB 卡要加低显存开关。完整安装约 250 GB 磁盘。可选第三方模型另有协议，README 写其中有非商业或仅研究用途，本次没有逐条打开第三方许可清单。<span class="tag tag-open">未核实</span></p>
+
+    <h2 id="bench">做成了考试，不是产线</h2>
+    <p class="judgment"><span>判断</span>RoboSimReady 测量的是智能体能不能把真实观察建成机器人用得了的仿真，它自己不是一套用来扩产的环境库。</p>
+    <p>三条轨道：房间视频、物体参考、机器人演示。引擎是 MuJoCo 和 Isaac Sim。就绪条件写成可执行检查：能加载、静止时不穿模、抬高落下后仍稳定、可碰撞体和质量说得通、清单与物体一致。外观分另计，不决定通过与否。已知完好资产和故意弄坏的对照用来检查评测器会不会放行坏资产。</p>
+    <p><span class="tag tag-author">作者自报</span>六个编码智能体里，45 分钟会话的最高综合分是 43/100。房间会话里只有一部分过就绪检查，过了的也很少能让机器人完成操作。人类专家用同样的观察、在 45 分钟内修过的资产可以通过全部检查。作者由此说明这些要求做得到，也说明当前智能体经常停在文件、物理或清单上。</p>
+    <p>他们的 Isaac 沙箱是 1 块 GPU、12 个 CPU、48 GB 内存。这是实验协议，不是 NVIDIA 的产品最低配置。</p>
+
+    <h2 id="demo">做成了一次示范流程</h2>
+    <p class="judgment"><span>判断</span>NVIDIA 的 Microduck 技术帖演示了从提示到资产、到 Isaac 训练、到本地验证的一条流程。它是一篇做法说明，不是已发布的万级环境库。</p>
+    <p>2026-10-23 的帖子：Hermes 与 Nemotron 3.5 Bolt 在 RTX Spark 上把提示写成计划，Astra 用 FreeCAD 和 Blender 做 USD 资产，Isaac Sim 与 Newton 组装场景，Isaac Lab 训练。帖子正文写这次坡道适应使用 4,096 个并行环境，跑在一块 RTX PRO 6000 Blackwell 工作站 GPU 上。页首有人工智能摘要，并提示摘要可能不完整；4,096 这个数也出现在正文里。<span class="tag tag-author">作者自报</span></p>
+    <p>交给 Astra 的步骤写着不要操作真机。后文图注写一台实体 Microduck 在走，策略在 Isaac Lab 里训练。文中讨论了执行器模型和域随机化，没有给出仿真与真机的相关系数。SimReady Central Library 被写成免费、无需申请、两千个以上 OpenUSD 资产，这是帖子的说法。</p>
+    <p><span class="tag tag-infer">推断</span>Microduck 说明 NVIDIA 把「智能体写资产 + Isaac 训练」走通过一次，并展示了真机行走的画面。SimFoundry 则是场景重建仓库。两者不要加成「NVIDIA 已经发布一条可复现的万级数据产线」。</p>
+
+    <h2 id="adjacent">相邻，不是这条产线</h2>
+    <p class="judgment"><span>判断</span>OpenAI、Anthropic、DeepMind Genie 4、微软页面上的 CaP-X、Meta 的分割模型、Physical Intelligence 的策略模型、以及无限镜元的公开简介，都还没有在本次打开的页面里表现为这条环境产线本身。</p>
+
+    <div class="table-scroll">
+      <table>
+        <caption>相邻的含义是：材料里能看见它们，但交出来的不是可重置、可程序判分的环境单元。</caption>
+        <thead>
+          <tr><th>谁</th><th>本次打开的页面里它在做什么</th><th>因此怎么放</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>OpenAI</td>
+            <td>Gym-Anything、RoboUniverse、RoboSimReady 把 GPT 模型和 Codex 当作写代码或控机器人的智能体。</td>
+            <td>工人，不是环境产品。OpenAI 自己是否运营这条产线：<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>Anthropic</td>
+            <td>Gym-Anything 写明该实例的创建和审计都用 Claude Opus 5.5，经 Claude Code。</td>
+            <td>别人产线里的工人。Anthropic 自己的环境产品：<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>DeepMind Genie 4</td>
+            <td>2026-10-27 博文：实时、可交互的像素与音频世界模型，研究预览。机器人例子是 Gemini 把步骤写成字幕，交给 Genie 渲染。限制包括物体恒存会漂、复杂物理交互仍在研究。</td>
+            <td>画面在推进的世界模型。博文希望它帮助做机器人训练环境，页面没有给出可复位的物理引擎状态和程序验证器。</td>
+          </tr>
+          <tr>
+            <td>微软</td>
+            <td>微软研究院 2026-03 的 CaP-X 页面：编码智能体在 CaP-Gym 里写程序、调用感知和控制原语来操作机器人。作者名单跨多家机构，本次没有核实微软是不是主要完成方。</td>
+            <td>在已有环境里控机器人，不是生成场景的产线。另有挂在该站、技术站点指向 Allen Institute 的 MolmoBot，正文未打开，规模和真机数字不转写。<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>Meta</td>
+            <td>SimFoundry 的可选模型里有 facebook/sam3；RoboUniverse 把 SAM 3.1 当作重建时的分割工具。</td>
+            <td>感知组件。Meta 自己的场景产线页面本次没有打开。<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>Physical Intelligence</td>
+            <td>Gym-Anything 用特权代码策略的演示训练 π<sub>0.5</sub>。观测是相机和本体感觉。文中 0% 到 53% 是仿真成功率。</td>
+            <td>被训练的策略，不是场景产线。该公司是否自建产线：<span class="tag tag-open">未核实</span></td>
+          </tr>
+          <tr>
+            <td>无限镜元 / MirroS</td>
+            <td>星连资本组合页：智能体与环境双向演化的世界模型，针对交互数据少和虚实衔接。页面没有引擎、单元格式或验证器。</td>
+            <td>公开简介停在世界模型。有没有未公开的产线：<span class="tag tag-open">未核实</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="families">会议里的方法族</h2>
+    <p class="judgment"><span>判断</span>2026 年的 ICLR、ICML、NeurIPS、CoRL 没有一份可以当成采购清单的方法族标准。本次没有通读四份会议录。</p>
+    <p>Gym-Anything 的参考文献把 RoboTwin 2.0 标在 ICML 2026，把 RoboCasa365 和 AutoBio 标在 ICLR 2026。这三篇正文本次没有打开，会议归属没有另去会议网站核对。<span class="tag tag-open">未核实</span> NeurIPS 2026 与 CoRL 2026 的方法族清单同样未做。</p>
+    <p>同一篇参考文献里，更早的对照包括：GenSim（ICLR 2024）和 RoboGen（ICML 2024）由模型写任务或仿真、物理引擎保持原样；GenSim2（CoRL 2024）继续沿生成任务数据；digital cousins（CoRL 2024）检索与实景相像的资产。这些会议标签同样只来自该参考文献列表。</p>
+    <p><span class="tag tag-infer">推断</span>对写项目有用的分法不是按公司，而是按产物：</p>
+    <ol>
+      <li>人写的仿真基准。任务少，验证器手写，覆盖窄。</li>
+      <li>模型写任务代码，但物理是引擎里现成的，检查常靠策略是否成功或画面是否像样。</li>
+      <li>从视频或描述写出原生仿真文件，并用物理检查或状态验证器验收。这是上面三套「做成了」的工作所在的位置，完成度并不相同。</li>
+      <li>像素世界模型。下一帧画面由模型生成，判分如果靠看画面，就和第三类不是同一个质量控制问题。</li>
+    </ol>
+    <p class="note">写目标时先声明自己要的是第 3 类里的哪一种：从视频重建，还是从任务描述把缺的物理写出来。不要把第 4 类的演示视频算进交付物。</p>
+    <footer class="footer"><a href="/expert-trajectory/sim-data-line-notes/quality.html">下一章：什么算好数据和好环境</a></footer>
+  </main>
+</body>
+</html>

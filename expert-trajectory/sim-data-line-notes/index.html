@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/expert-trajectory/sim-data-line-notes/favicon.svg" type="image/svg+xml">
+  <title>仿真数据产线学习笔记</title>
+  <link rel="stylesheet" crossorigin href="/expert-trajectory/sim-data-line-notes/assets/site-BRaSab3y.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/expert-trajectory/sim-data-line-notes/">仿真数据产线</a>
+    <nav aria-label="章节">
+      <a href="/expert-trajectory/sim-data-line-notes/" aria-current="page">笔记</a>
+      <a href="/expert-trajectory/sim-data-line-notes/landscape.html">技术现状</a>
+      <a href="/expert-trajectory/sim-data-line-notes/quality.html">质量条</a>
+      <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">效果、成本、合规</a>
+      <a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>
+      <a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>
+    </nav>
+  </header>
+  <p class="provenance">备忘录未读到。附件中的研究备忘录没有出现在工作目录里，所以本站不转写备忘录。技术陈述来自 2026-12-03 打开的公开页面，作者自报的数字没有独立复现。推断和未核实已标出。这是个人学习笔记，不是任何公司的官方页面。</p>
+  <main class="wrap">
+    <p class="kicker">给 Charles 的个人笔记 · 数据策略</p>
+    <h1>先把产线想清楚，再写工作目标</h1>
+    <p class="lede">这条产线要用编码智能体生成机器人仿真强化学习能用的三维场景，以及随之而来的合成数据。笔记按阅读顺序排，最后一章是怎么开工、怎么写。</p>
+
+    <p class="judgment"><span>判断</span>技术现状用来避免把相邻工作当成已经做成的产线；质量条和取舍用来约束一个单元；真正要交出去的，是一份能指导项目往前走的写法。</p>
+
+    <ol class="home-list">
+      <li>
+        <a href="/expert-trajectory/sim-data-line-notes/landscape.html">1. 技术现状：谁做成了这条产线，谁只是相邻</a>
+        <p>公开页面里，编码智能体写出可重置、用物理状态判分的环境，和像素世界模型、只提供模型的实验室，不是同一件事。</p>
+      </li>
+      <li>
+        <a href="/expert-trajectory/sim-data-line-notes/quality.html">2. 什么算好数据、什么算好环境</a>
+        <p>没有一份可以冒充行业标准的清单。能用的是论文自己写下、并用程序检查的条件，再分成必须项和加分项。</p>
+      </li>
+      <li>
+        <a href="/expert-trajectory/sim-data-line-notes/tradeoffs.html">3. 效果、成本、合规怎么一起看</a>
+        <p>同一项选择在三条轴上方向不同。这里不推荐供应商。</p>
+      </li>
+      <li>
+        <a href="/expert-trajectory/sim-data-line-notes/writing.html">4. 怎么开工，怎么写</a>
+        <p>产品是数据规模化产线。先定义一个可交付单元、它的完成标准和验证器，再做小种子，过成本和合规的门，最后才谈条数。页内有可以直接改的提纲。</p>
+      </li>
+    </ol>
+
+    <h2>读的时候怎么用标记</h2>
+    <ul>
+      <li><span class="tag tag-fact">页面所述</span>本次打开的页面里写了的事。</li>
+      <li><span class="tag tag-author">作者自报</span>论文或官方帖里的数字、成功率、耗时。没有在这里复现。</li>
+      <li><span class="tag tag-infer">推断</span>从这些页面推到项目上的判断，不是原文结论。</li>
+      <li><span class="tag tag-open">未核实</span>备忘录没读到，或本次没有打开对应正文、许可全文、定价页。</li>
+    </ul>
+
+    <p>来源和没打开的东西集中在<a href="/expert-trajectory/sim-data-line-notes/sources.html">来源</a>。写工作目标时从<a href="/expert-trajectory/sim-data-line-notes/writing.html">怎么写</a>起笔，需要核对事实时再回到前三章。</p>
+    <footer class="footer">个人学习与思考。不收集数据，不代表 NVIDIA、Einsia、OpenAI、Anthropic、DeepMind、微软、Meta 或 Physical Intelligence。</footer>
+  </main>
+</body>
+</html>
