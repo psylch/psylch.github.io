@@ -72,8 +72,61 @@ function build() {
   }, { rootMargin: "-60px 0px -75% 0px" });
   hs.forEach((h) => io.observe(h));
 
-  // 表格包一层，窄屏可横滑
-  main.querySelectorAll("table").forEach((t) => { if (!t.parentElement.classList.contains("tw")) { const w = el("div", { class: "tw" }); t.parentNode.insertBefore(w, t); w.append(t); } });
+  // 表格包一层，窄屏可横滑；四列以上的标成宽表
+  main.querySelectorAll("table").forEach((t) => {
+    let w = t.parentElement;
+    if (!w.classList.contains("tw")) { w = el("div", { class: "tw" }); t.parentNode.insertBefore(w, t); w.append(t); }
+    const cols = t.rows[0] ? [...t.rows[0].cells].reduce((n, c) => n + (c.colSpan || 1), 0) : 0;
+    if (cols >= 4) w.classList.add("wide");
+  });
+
+  // 侧栏里当前章下面挂本页的二级标题（窄屏没有右侧目录时用）
+  const curLink = side.querySelector("a.cur");
+  const h2s = hs.filter((h) => h.tagName === "H2");
+  if (curLink && h2s.length) {
+    curLink.parentElement.insertAdjacentHTML("beforeend", `<ul class="sub">${h2s.map((h) =>
+      `<li><a href="#${h.id}">${h.firstChild.textContent.trim()}</a></li>`).join("")}</ul>`);
+  }
+
+  // 图：窄屏横滑 + 全屏查看
+  const view = el("div", { class: "figview", role: "dialog", "aria-label": "查看大图" }, `
+    <div class="bar"><b></b><span class="vh">可拖动；横屏看更完整</span><span class="zoom"><button class="tb-btn" data-z="-1">－</button><button class="tb-btn" data-z="1">＋</button></span><button class="tb-btn" data-close>关闭</button></div>
+    <div class="body"></div>`);
+  document.body.append(view);
+  let fw = 980;
+  const setW = () => view.style.setProperty("--fw", fw + "px");
+  const openFig = (fig) => {
+    const svg = fig.querySelector("svg"); if (!svg) return;
+    view.querySelector(".body").replaceChildren(svg.cloneNode(true));
+    const cap = fig.querySelector("figcaption");
+    view.querySelector(".bar b").textContent = cap ? cap.textContent.trim().split(/\s{1,}/).slice(0, 2).join(" ") : "图";
+    const vw = svg.viewBox.baseVal.width || 860;
+    fw = Math.round(Math.max(vw * 1.1, window.innerWidth)); setW();
+    view.classList.add("on"); document.body.style.overflow = "hidden";
+  };
+  const closeFig = () => { view.classList.remove("on"); document.body.style.overflow = ""; };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && view.classList.contains("on")) closeFig(); });
+  view.addEventListener("click", (e) => {
+    const z = e.target.closest("[data-z]");
+    if (z) { fw = Math.max(320, Math.round(fw * (z.dataset.z === "1" ? 1.25 : 0.8))); setW(); return; }
+    if (e.target.closest("[data-close]")) closeFig();
+  });
+  const narrow = () => window.matchMedia("(max-width: 860px)").matches;
+  main.querySelectorAll("figure.fig").forEach((fig) => {
+    const canvas = fig.querySelector(".canvas"); if (!canvas || fig.classList.contains("narrow")) return;
+    canvas.insertAdjacentHTML("afterend", `<div class="fig-hint"><span>← 左右滑动看全图 →</span><button type="button">全屏查看</button></div>`);
+    fig.querySelector(".fig-hint button").onclick = () => openFig(fig);
+    let moved = false;
+    canvas.addEventListener("touchstart", () => { moved = false; }, { passive: true });
+    canvas.addEventListener("touchmove", () => { moved = true; }, { passive: true });
+    canvas.addEventListener("click", () => { if (narrow() && !moved) openFig(fig); });
+  });
+
+  // 回顶部
+  const top = el("button", { class: "totop", "aria-label": "回到顶部" }, "↑");
+  document.body.append(top);
+  top.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  window.addEventListener("scroll", () => top.classList.toggle("on", window.scrollY > 900), { passive: true });
 
   // 翻页
   if (cur >= 0) {
