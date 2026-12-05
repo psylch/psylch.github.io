@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H · PM 视角 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 H 章</div>
+  <h1>PM 视角：一个环境项目从立项到交付</h1>
+  <p class="lede">前面几章讲「是什么、怎么做」，这一章讲「怎么管」：分几个阶段、每个阶段 PM 拍什么板、验收线怎么定、钱花在哪、常在哪里翻车、该问工程师和研究员什么。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>一个环境或基准项目分哪几个阶段？每个阶段结束时，PM 要拿到什么证据才放行？</li>
+    <li>一个环境项目的成本由哪几块组成？哪一块最容易被低估？</li>
+    <li>立项会上，你要问工程师和研究员的前十个问题是什么？</li>
+  </ol>
+</section>
+
+<h2>六个阶段和每个阶段的关卡</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 330" role="img" aria-label="六个阶段">
+  <defs><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <g>
+  <rect x="10" y="30" width="128" height="110" rx="5" class="s-c1"/><text x="20" y="52" class="t-c1">0 定义</text><text x="20" y="74" class="t-s">测什么能力</text><text x="20" y="92" class="t-s">给谁用</text><text x="20" y="110" class="t-s">评测还是训练</text>
+  <rect x="152" y="30" width="128" height="110" rx="5" class="s-c6"/><text x="162" y="52" class="t-c6">1 种子</text><text x="162" y="74" class="t-s">真实工作流</text><text x="162" y="92" class="t-s">资产与许可</text><text x="162" y="110" class="t-s">一线访谈</text>
+  <rect x="294" y="30" width="128" height="110" rx="5" class="s-hot"/><text x="304" y="52" class="t-hot">2 打通一道</text><text x="304" y="74" class="t-s">一道题端到端</text><text x="304" y="92" class="t-s">参考解满分</text><text x="304" y="110" class="t-s">错解判不过</text>
+  <rect x="436" y="30" width="128" height="110" rx="5" class="s-c3"/><text x="446" y="52" class="t-c3">3 小批 + 盲测</text><text x="446" y="74" class="t-s">10–20 道</text><text x="446" y="92" class="t-s">真模型盲做</text><text x="446" y="110" class="t-s">审计轨迹</text>
+  <rect x="578" y="30" width="128" height="110" rx="5" class="s-c2"/><text x="588" y="52" class="t-c2">4 放量</text><text x="588" y="74" class="t-s">题型代码化</text><text x="588" y="92" class="t-s">自动关卡</text><text x="588" y="110" class="t-s">抽检</text>
+  <rect x="720" y="30" width="130" height="110" rx="5" class="s-box"/><text x="730" y="52" class="t-b">5 交付与维护</text><text x="730" y="74" class="t-s">买方复跑</text><text x="730" y="92" class="t-s">版本与划分</text><text x="730" y="110" class="t-s">持续修题</text>
+  <path d="M138,85 L150,85" class="s-line" marker-end="url(#h1)"/><path d="M280,85 L292,85" class="s-line" marker-end="url(#h1)"/><path d="M422,85 L434,85" class="s-line" marker-end="url(#h1)"/><path d="M564,85 L576,85" class="s-line" marker-end="url(#h1)"/><path d="M706,85 L718,85" class="s-line" marker-end="url(#h1)"/>
+  </g>
+  <text x="10" y="176" class="t-b">放行要的证据</text>
+  <text x="10" y="200" class="t-xs">一句话能力定义</text><text x="10" y="216" class="t-xs">+ 不做什么</text>
+  <text x="152" y="200" class="t-xs">种子分布笔记</text><text x="152" y="216" class="t-xs">+ 许可清单</text>
+  <text x="294" y="200" class="t-xs">对照组判分记录</text><text x="294" y="216" class="t-xs">+ 单回合耗时</text>
+  <text x="436" y="200" class="t-xs">通过率分布</text><text x="436" y="216" class="t-xs">+ 钻空子清单</text>
+  <text x="578" y="200" class="t-xs">关卡通过率</text><text x="578" y="216" class="t-xs">+ 边际成本</text>
+  <text x="720" y="200" class="t-xs">买方复跑一致</text><text x="720" y="216" class="t-xs">+ 泄漏划分说明</text>
+  <path d="M500,140 C500,290 360,290 358,142" class="s-line dash" marker-end="url(#h1)"/>
+  <text x="430" y="300" class="t-xs" text-anchor="middle">盲测发现的问题 = 出题方法的问题时，退回第 2 步，不在第 3 步打补丁</text>
+</svg>
+</div>
+<figcaption><b>图 H-1</b>　六个阶段。最常见的错误是跳过第 2 步（一道题端到端打通）直接铺量，以及在第 3 步发现方法性问题时逐题打补丁。</figcaption>
+</figure>
+
+<h3>0 定义：测什么能力</h3>
+<p><b>PM 要拍板的：</b>这个环境测（或训）的是哪一种能力；给谁用（自己的模型、买方的模型、公开排行）；是评测还是训练；有哪些明确不做的。</p>
+<p><b>放行证据：</b>一句话的能力定义，和一份「不做什么」清单。</p>
+<div class="mine">
+<p>你的 UE bench 在 11-24 有一次定义回调：做着做着，题目越来越偏向按工种和故障目录来出，你把定义拉回最初的四个场景（改东西不伤及无辜、蓝图运行时、PCG 规则、导入保真），并把核心问题写成一句「agent 的活看起来做完了，实际对不对」。同时定了两条边界：不限制接口；对了但没保存算失败。这就是第 0 阶段的产出物。</p>
+</div>
+
+<h3>1 种子：真实世界长什么样</h3>
+<p><b>PM 要拍板的：</b>从哪里获得真实的指令、起点和完成标准（合作方、开源项目、论坛、访谈）；用哪些资产，许可是否允许；谁来提供领域知识。</p>
+<p><b>放行证据：</b>一份种子分布笔记（真实指令的样子、真实状态的复杂度、真实的完成标准），一份资产和软件许可清单。</p>
+<div class="mine">
+<p>你在这一步的几份产出：论坛帖子的整理（只取现象描述、原因分布、人的修错方式三样）、合作方十五个环节的可验证性判断、访谈提纲、商业软件授权调研。还有一个组织上的决定：出题来源不押在单一渠道上，论坛、文档、开放基准、开源工程并行推进。</p>
+</div>
+
+<h3>2 打通一道：端到端</h3>
+<p><b>PM 要拍板的：</b>选哪一道作为第一道（最简单的那个题型、最简单的那个变体）；什么算「打通」。</p>
+<p><b>放行证据：</b>这一道题的完整对照组判分记录——参考解满分且多次一致、什么都不做判 0、至少一个偷懒解判不过；以及一个回合的耗时和资源。</p>
+<div class="note warn">这一步最容易被跳过，因为「设计文档写好了、代码写好了、在假数据上测过了」看起来已经很接近。你的破坏题代码在假工程上测过，一上机就发现材质没编译完、第一次启动渲出的画面和后面不一样、出题会留痕迹。镜头复刻的设计文档也专门写了「上机第一天按顺序验证」。<b>没在真环境里跑过的，不要写成能用</b>——这是你自己写在仓库 README 里的话。</div>
+
+<h3>3 小批量 + 盲测</h3>
+<p><b>PM 要拍板的：</b>用哪些模型盲做、每题做几次；盲做的隔离条件（全新上下文、看不到出题过程）；审计谁来做。</p>
+<p><b>放行证据：</b>通过率分布（是否落在目标区间）；钻空子清单（每一次靠非预期手段成功的记录）；判分错误清单（假阳性、假阴性各几例）。</p>
+<div class="mine">
+<p>你的两轮盲测正好示范了这一步能发现什么：第一轮 11 道自造题做 22 次、18 次全对——题太简单；破坏题试点 5 次做题里 4 次主要靠痕迹——出题方法有系统性漏洞。你的反应是对的：不是逐题打补丁，而是退回去把出题方法加上约束（出题规则里的三条约束和自动关卡）。</p>
+</div>
+
+<h3>4 放量</h3>
+<p><b>PM 要拍板的：</b>题型是否已经稳定到可以代码化；每道新题的边际成本是多少；自动关卡的放行率低到什么程度要停下来查。</p>
+<p><b>放行证据：</b>关卡通过率（例如同一配置连续 20 次过不了就放弃这个配置）；抽检结果；每道题的边际成本（人时 + 算力）。</p>
+
+<h3>5 交付与维护</h3>
+<p><b>PM 要拍板的：</b>交付形态（任务目录、镜像、托管）；版本号和兼容的框架版本；训练 / 评测划分；之后谁修题。</p>
+<p><b>放行证据：</b>买方在他们的环境里复跑，分数和你的记录一致；一份「哪些题彼此有信息泄漏」的说明。</p>
+<div class="mine">
+<p>你的 3D 任务包说明是一份不错的交付说明模板：写清了运行依赖（Harbor 版本、BuildKit、x86-64）、已知限制（某个判分在 Apple 芯片的转译层下跑不了）、泄漏风险（同一角色的两道题要放同侧）、哪些冗余文件不能删以及为什么。</p>
+</div>
+
+<h2>验收标准怎么定</h2>
+
+<p>把前面几章的要求压成一张验收清单。分三层：每道题、整个任务集、交付物。</p>
+<table>
+  <thead><tr><th>层</th><th>验收项</th><th>怎么证明</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="5"><b>每道题</b></td><td>可解</td><td>参考解满分，多次运行一致</td></tr>
+    <tr><td>起点不过</td><td>什么都不做判 0</td></tr>
+    <tr><td>不冤枉对的</td><td>可接受的替代解都判过</td></tr>
+    <tr><td>不放过错的</td><td>按题面逐条生成的错解都判不过</td></tr>
+    <tr><td>不泄题</td><td>起点里找不到答案捷径（泄题探测、审计）</td></tr>
+    <tr><td rowspan="4"><b>任务集</b></td><td>难度分布</td><td>目标模型多次运行的通过率落在约定区间（例如最强模型 30–60%）</td></tr>
+    <tr><td>多样性</td><td>按题型、资产来源、难度旋钮的分布表；同题型的题彼此不可互推</td></tr>
+    <tr><td>划分</td><td>训练 / 评测按资产来源划分</td></tr>
+    <tr><td>判分可靠性</td><td>人工抽检的一致率（有 LLM 判分时必须有）</td></tr>
+    <tr><td rowspan="3"><b>交付物</b></td><td>可复跑</td><td>买方按说明复跑，分数一致</td></tr>
+    <tr><td>环境错误不算模型失败</td><td>判分程序自身出错时不出分，而是报基础设施错误</td></tr>
+    <tr><td>许可清楚</td><td>软件和资产许可清单</td></tr>
+  </tbody>
+</table>
+
+<div class="note key">你已经定过的几条验收原则，放在这里作为本站的「PM 守则」：<br>
+① 验收看数据完整性，不看现场给出的语义（采集端）；② 判分只认结果，不认路径；③ 出题的每个选择都是代码规则，新漏洞变成永久检查；④ 每批数据单独出报告和结论，不跨批次混写。</div>
+
+<h2>成本结构</h2>
+
+<table>
+  <thead><tr><th>成本项</th><th>包括什么</th><th>随什么增长</th><th>容易被低估吗</th></tr></thead>
+  <tbody>
+    <tr><td>题型研发</td><td>定义、种子调研、第一道题打通、关卡代码</td><td>题型数</td><td class="n">是：上机前的「看起来快好了」往往只完成了一半</td></tr>
+    <tr><td>出题与审题</td><td>每道题的生成、过关卡、人工抽检、审计</td><td>题数</td><td class="m">放量后是边际成本，主要看关卡自动化程度</td></tr>
+    <tr><td>环境运行</td><td>构建镜像、每个回合的机器时间、判分的机器时间（渲染尤其贵）</td><td>题数 × 每题跑的次数 × 单回合时长</td><td class="n">是：训练时是评测的几十到几百倍</td></tr>
+    <tr><td>模型推理</td><td>盲测和难度校准时 agent 的 token 费用</td><td>题数 × 次数 × 步数</td><td class="m">中等</td></tr>
+    <tr><td>许可</td><td>商业软件的席位或定制授权；资产授权</td><td>并行实例数</td><td class="n">是：有些软件花钱也买不到合规用法</td></tr>
+    <tr><td>存储与传输</td><td>大工程、多路视频、快照</td><td>工程大小 × 版本数</td><td class="m">按共享底座设计可以控住</td></tr>
+    <tr><td>维护</td><td>软件版本升级、外部依赖变化、买方反馈的错题</td><td>时间</td><td class="n">是：OSWorld-Verified 用约 10 人两个月修了 300 多处</td></tr>
+  </tbody>
+</table>
+<p>两个参照数字：SWE-smith 造 5 万道代码题总共约 1,360 美元加约 20 小时人工（代码领域、自动化程度极高）；Mechanize 估算一个任务一组 64 次 rollout 约 480 美元（买方训练侧的算力）。<span class="inf">推断</span>你的领域在前者上贵得多（GPU、许可、大工程），所以每道题的价值必须高，这和 Mechanize 「少而精」的判断方向一致。</p>
+
+<h2>常见的失败方式</h2>
+<table>
+  <thead><tr><th>失败方式</th><th>症状</th><th>你见过的例子</th><th>预防</th></tr></thead>
+  <tbody>
+    <tr><td>题太简单</td><td>最强模型几乎全对</td><td>第一轮 22 次 18 次全对</td><td>第 3 阶段用真模型盲测；难度旋钮</td></tr>
+    <tr><td>题能被钻</td><td>分数高但审计发现靠痕迹</td><td>破坏题 5 次里 4 次靠痕迹</td><td>泄题探测器；做旧；审计</td></tr>
+    <tr><td>判分冤枉对的</td><td>正确做法判不过</td><td>换回同参数复制品被按名字判错</td><td>可接受变体进对照组</td></tr>
+    <tr><td>答案留在起点里</td><td>模型不看任务要考的东西就做对</td><td>工程里留着改之前的副本，3 道题全满分</td><td>起点去掉副本和历史</td></tr>
+    <tr><td>环境污染宿主</td><td>之后所有结果不可信</td><td>不限路径的重存命令改了引擎目录</td><td>镜像层只读；命令白名单</td></tr>
+    <tr><td>设备争用</td><td>录制被污染、判分卡在锁屏</td><td>两个会话同时操作一台 Mac</td><td>一台 GUI 机同一时间一个任务；排队</td></tr>
+    <tr><td>定义漂移</td><td>题越出越偏，团队说不清在测什么</td><td>11 月中题目偏向按工种出，后来回调到四个场景</td><td>第 0 阶段的一句话定义贴在仓库首页</td></tr>
+    <tr><td>出题依赖个人经验</td><td>题浅、错、质量不一</td><td>手工逐题出题时，预先写的错解在盲测里一次都没出现</td><td>出题来源多元；出题代码化；错解按题面逐条生成</td></tr>
+    <tr><td>许可拦路</td><td>做好了却不能卖或不能上云</td><td>Adobe、Autodesk、剪映的标准条款</td><td>第 1 阶段就查许可</td></tr>
+    <tr><td>评测分数和真实能力脱钩</td><td>分数涨了，用的人没感觉</td><td>（机器人领域：仿真分数和真机不相关）</td><td>代理指标先测和真实指标的相关性</td></tr>
+  </tbody>
+</table>
+
+<h2>团队怎么配</h2>
+<table>
+  <thead><tr><th>角色</th><th>做什么</th><th>在专业软件环境里的特殊要求</th></tr></thead>
+  <tbody>
+    <tr><td>PM（你）</td><td>定义、关卡、验收线、买方沟通、优先级</td><td>能读判分代码；能自己跑一遍对照组</td></tr>
+    <tr><td>领域专家</td><td>提供真实指令、起点、完成标准；审题</td><td>真懂这个软件和这个行业的流程（不是会用就行）</td></tr>
+    <tr><td>环境工程师</td><td>镜像、沙箱后端、重置、并行、监控</td><td>熟悉 Windows / GPU / 无头运行；能写软件内脚本</td></tr>
+    <tr><td>verifier / 出题工程师</td><td>题型代码、判分、关卡、泄题探测</td><td>懂渲染、几何或物理，能把「看得出来」写成可计算的定义</td></tr>
+    <tr><td>研究员（买方或自己）</td><td>难度目标、奖励形状、训练实验</td><td>告诉你什么样的信号对训练有用</td></tr>
+    <tr><td>审计 / 红队</td><td>盲做后审轨迹、专门找漏洞</td><td>可以部分由 agent 承担，但规则要人定</td></tr>
+  </tbody>
+</table>
+<div class="note infer">按你现在的做法，环境工程、出题工程、审计都有相当一部分可以由 coding agent 承担，人的角色是定规则、看关卡结果、处理关卡报出的异常。这也是你「每个选择都由代码规则决定」原则在组织上的后果：规则写清楚了，执行可以交给 agent；规则不清楚，加多少人都会漂。</div>
+
+<h3>做机器人环境时团队要加什么</h3>
+<ul>
+  <li><b>机器人 / 控制工程师</b>：动作空间、控制器、仿真参数调校。</li>
+  <li><b>硬件与真机运维</b>：真机评测的场地、复位、维修、安全。</li>
+  <li><b>遥操作采集组织</b>：采集员招募与培训、质量标准、采集设备。</li>
+  <li><b>资产与场景</b>：可抓取、物理参数正确的物体模型；场景的许可。</li>
+</ul>
+
+<h2>要问工程师和研究员的问题清单</h2>
+
+<details class="fold" open><summary>问环境 / 基础设施工程师</summary><div class="in">
+<ol>
+  <li>开一个干净的环境实例要多久？重置要多久？瓶颈在哪一层？</li>
+  <li>同一份提交判两次，分数一样吗？你测过几次？不一样的来源是什么？</li>
+  <li>agent 能写到哪些路径？引擎、系统、判分程序所在的位置是否只读？</li>
+  <li>agent 能联网吗？如果要白名单，名单是什么？</li>
+  <li>判分和 agent 在同一个环境里吗？agent 能看到或影响判分进程吗？</li>
+  <li>一台机器能同时跑几个实例？受 GPU、内存还是许可限制？</li>
+  <li>首次运行的弹窗、登录、许可协议，镜像里处理好了吗？开机后有没有健康检查？</li>
+  <li>环境出错和模型失败，在结果里分得开吗？</li>
+</ol></div></details>
+
+<details class="fold" open><summary>问出题 / verifier 工程师</summary><div class="in">
+<ol>
+  <li>这道题的对照组有哪些？错误变体是怎么生成的，是按题面逐条来的吗？</li>
+  <li>有没有一个合法做法会被判错？你试过哪些替代解？</li>
+  <li>不做任务要考的事，有没有别的路能拿分？你跑过哪些攻击？</li>
+  <li>判分里有哪些常数？是全局的还是为这道题调的？从哪里量出来的？</li>
+  <li>同题型再出一道新题，要人做什么？</li>
+  <li>判分慢在哪？能不能只算受影响的部分？</li>
+</ol></div></details>
+
+<details class="fold" open><summary>问研究员（买方或自己）</summary><div class="in">
+<ol>
+  <li>这批题是拿来评测还是训练？如果训练，用什么算法，每题跑几次？</li>
+  <li>你希望当前模型在这批题上的通过率是多少？</li>
+  <li>奖励要 0/1、检查点比例，还是连续分？封顶对你有影响吗？</li>
+  <li>需要轨迹里带 token id 和 logprob 吗？用什么格式（ATIF、你们自己的）？</li>
+  <li>你们怎么防止训练集和评测集泄漏？按什么维度划分？</li>
+  <li>你们用的训练框架能直接吃 Harbor 任务吗？还是要我们适配？</li>
+  <li>（机器人）仿真分数和真机分数的相关性你们测过吗？用哪些检查点测的？</li>
+  <li>（机器人）动作空间和控制频率是什么？要不要我们在环境里固定？</li>
+</ol></div></details>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>一个团队告诉你「设计文档写完了、代码写完了、单元测试全过了，下周开始批量出 200 道」。你按本章的阶段图会怎么回应？
+    <details><summary>看答案</summary><div>先要第 2 阶段的证据：一道题在真实环境里端到端跑通的对照组判分记录（参考解满分且一致、什么都不做判 0、偷懒解判不过）和单回合耗时。没有这个，就还在第 1 和第 2 阶段之间。然后要第 3 阶段：10–20 道题的真模型盲测和审计。两步都过了再放量。</div></details></li>
+  <li>训练环境的成本里，哪一项会随「每题跑的次数」线性增长？为什么评测阶段感觉不到它？
+    <details><summary>看答案</summary><div>环境运行（机器时间）和模型推理。评测时每题跑几次，训练时每次迭代每题跑一组（几十次）、迭代几百上千轮。所以单回合时长和判分耗时在评测阶段显得无所谓，在训练阶段决定可行性。</div></details></li>
+  <li>写出你会放在第 0 阶段「不做什么」清单里的三条（以 UE bench 为例）。
+    <details><summary>看答案</summary><div>例如：不限制接口（不测「会不会用某个工具」）；不出「从零创作、由审美判断」的题（判不准）；不用大模型当主判；不在判分时替 agent 保存（没保存算失败）；不出依赖读题就能做的「需求藏在描述里」的题。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D · Harbor 与 ATIF · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 D 章</div>
+  <h1>Harbor 与 ATIF</h1>
+  <p class="lede">一个是「任务该怎么装」的标准，一个是「过程该怎么记」的标准。你的 3D 重建任务已经是 Harbor 格式，这一章把它们的来龙去脉和当前状态讲清。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>Harbor 解决什么问题？一个 Harbor 任务目录里每个文件各干什么，奖励怎么交出来？</li>
+    <li>ATIF 是什么，一条 ATIF 轨迹里有哪些字段？它和你的 AgentNet / 自家逐步格式的导出是什么关系？</li>
+    <li>Terminal-Bench、SWE-bench、OSWorld 和 Harbor 是什么关系？你的 UE 题要变成 Harbor 任务，缺什么？</li>
+  </ol>
+</section>
+
+<div class="note">本章核对日期 2026-12-05。Harbor 和 ATIF 的内容来自官方仓库的 README、文档源文件（<code>docs-mintlify/</code>）、示例任务和 RFC 原文，由调研子代理用 GitHub 接口直接读取。凡是只看到搜索摘要的地方单独标出。</div>
+
+<h2>Harbor 解决什么问题</h2>
+
+<div class="concept">
+  <div class="term">Harbor<em>harbor-framework/harbor</em></div>
+  <div class="k">解决什么</div><div class="v">以前每个基准都自带一套跑法：SWE-bench 有自己的 Docker 脚本，OSWorld 有自己的虚拟机管理，Terminal-Bench 有自己的 CLI。想用同一个 agent 跑十个基准，要接十次；想把一个基准换到云上并行，要改它的代码。Harbor 把「任务、agent、沙箱、判分」四样东西的接口统一了，任意组合。</div>
+  <div class="k">定义</div><div class="v">官方文档的一句话：「在任意沙箱里、用任意模型、并行地跑任意 agent 做任意任务」的框架，出自 Terminal-Bench 的作者，也是 Terminal-Bench 2.0 的官方运行器。产出包括评测分数、轨迹、以及给 RL 用的 rollout。</div>
+  <div class="k">你的例子</div><div class="v">3D 重建任务包的 6 道题都是标准 Harbor 任务，说明里写着「运行需要 Harbor 0.27.0」。</div>
+</div>
+
+<ul class="reflist">
+  <li>仓库：<a href="https://github.com/harbor-framework/harbor">github.com/harbor-framework/harbor</a><span class="tag repo full">仓库·读原文</span>（旧地址 <code>laude-institute/harbor</code> 会跳转过来）</li>
+  <li>文档：<a href="https://docs.harborframework.com/">docs.harborframework.com</a><span class="tag doc full">官方·读源文件</span>；任务注册中心：<a href="https://hub.harborframework.com/">hub.harborframework.com</a></li>
+  <li>版本：最新 v0.28.0（2026-12-04 发布），上一版 v0.27.0（11-21）。迭代很快，大约每两到三周一版。安装 <code>uv tool install harbor</code>。</li>
+</ul>
+
+<h3>核心概念</h3>
+<table>
+  <thead><tr><th>Harbor 的名字</th><th>是什么</th><th>对应 A 章的部件</th></tr></thead>
+  <tbody>
+    <tr><td><b>Task</b></td><td>一道题，一个目录</td><td>① 指令 ② 起点 ⑤ verifier ＋ 参考解</td></tr>
+    <tr><td><b>Dataset</b></td><td>一组题，通常就是一个基准</td><td>—</td></tr>
+    <tr><td><b>Agent</b></td><td>被评测的对象（外壳程序 + 模型）</td><td>agent</td></tr>
+    <tr><td><b>Sandbox</b>（命令行和配置里仍叫 environment）</td><td>跑任务的地方：本地 Docker 或各家云沙箱</td><td>⑥ 沙箱</td></tr>
+    <tr><td><b>Verifier</b></td><td>任务里的 <code>tests/</code></td><td>⑤</td></tr>
+    <tr><td><b>Trial</b></td><td>一个 agent 做一道题一次</td><td>一个回合</td></tr>
+    <tr><td><b>Job</b></td><td>一批 trial</td><td>一次评测，或一次训练迭代的 rollout</td></tr>
+    <tr><td><b>Trajectory</b></td><td>一次 trial 的过程记录，标准格式是 ATIF</td><td>⑦ 轨迹</td></tr>
+  </tbody>
+</table>
+
+<h2>一个 Harbor 任务目录里有什么</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 380" role="img" aria-label="Harbor 任务目录与运行顺序">
+  <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text x="20" y="30" class="t-b">my-task/</text>
+  <rect x="30" y="44" width="250" height="44" rx="4" class="s-c1"/><text x="42" y="64" class="mono">instruction.md</text><text x="42" y="80" class="t-xs">题面，作为提示词交给 agent</text>
+  <rect x="30" y="96" width="250" height="44" rx="4" class="s-box"/><text x="42" y="116" class="mono">task.toml</text><text x="42" y="132" class="t-xs">配置：限时、资源、网络、判分方式</text>
+  <rect x="30" y="148" width="250" height="44" rx="4" class="s-c3"/><text x="42" y="168" class="mono">environment/Dockerfile</text><text x="42" y="184" class="t-xs">沙箱镜像 + 起点文件</text>
+  <rect x="30" y="200" width="250" height="44" rx="4" class="s-c2"/><text x="42" y="220" class="mono">solution/solve.sh</text><text x="42" y="236" class="t-xs">参考解（可选，只给 oracle 用）</text>
+  <rect x="30" y="252" width="250" height="44" rx="4" class="s-c5"/><text x="42" y="272" class="mono">tests/test.sh</text><text x="42" y="288" class="t-xs">判分，必须写出奖励</text>
+
+  <text x="350" y="30" class="t-b">一次 trial 的顺序</text>
+  <rect x="350" y="44" width="200" height="40" rx="4" class="s-c3"/><text x="362" y="69" class="t-s">1 按 Dockerfile 建沙箱</text>
+  <rect x="350" y="96" width="200" height="40" rx="4" class="s-box"/><text x="362" y="121" class="t-s">2 agent 读题面、在里面做</text>
+  <rect x="350" y="148" width="200" height="40" rx="4" class="s-c5"/><text x="362" y="173" class="t-s">3 上传 tests/ 到 /tests/</text>
+  <rect x="350" y="200" width="200" height="40" rx="4" class="s-c5"/><text x="362" y="225" class="t-s">4 跑 test.sh</text>
+  <rect x="350" y="252" width="200" height="44" rx="4" class="s-hot"/><text x="362" y="272" class="t-hot">5 读奖励</text><text x="362" y="288" class="t-xs mono">/logs/verifier/reward.txt</text>
+  <path d="M450,84 L450,94" class="s-line" marker-end="url(#d1)"/><path d="M450,136 L450,146" class="s-line" marker-end="url(#d1)"/><path d="M450,188 L450,198" class="s-line" marker-end="url(#d1)"/><path d="M450,240 L450,250" class="s-line" marker-end="url(#d1)"/>
+  <path d="M280,66 C320,66 320,116 348,116" class="s-line dash" marker-end="url(#d1)"/>
+  <path d="M280,170 C320,170 320,64 348,64" class="s-line dash" marker-end="url(#d1)"/>
+  <path d="M280,274 C320,274 320,168 348,168" class="s-line dash" marker-end="url(#d1)"/>
+
+  <text x="600" y="30" class="t-b">关键点</text>
+  <text x="600" y="58" class="t-s">· tests/ 在 agent 做完之后</text>
+  <text x="612" y="76" class="t-s">才放进沙箱，agent 看不到</text>
+  <text x="600" y="104" class="t-s">· 奖励就是一个文件：</text>
+  <text x="612" y="122" class="t-s mono">reward.txt 写一个数，或</text>
+  <text x="612" y="140" class="t-s mono">reward.json 写多个指标</text>
+  <text x="600" y="168" class="t-s">· 判分可以在另一个沙箱跑</text>
+  <text x="612" y="186" class="t-s">（separate verifier）</text>
+  <text x="600" y="214" class="t-s">· oracle 跑参考解、nop 什么都</text>
+  <text x="612" y="232" class="t-s">不做：就是 B 章入库关卡的</text>
+  <text x="612" y="250" class="t-s">前两步</text>
+  <text x="30" y="330" class="t-xs">另有多步任务：steps/step-N/{instruction.md, tests/, solution/}；环境也可以是 docker-compose（多容器）或 Apptainer。</text>
+  <text x="30" y="350" class="t-xs">沙箱里的特殊路径：/logs/verifier/、/logs/agent/、/solution/、/tests/。</text>
+</svg>
+</div>
+<figcaption><b>图 D-1</b>　Harbor 任务目录（左）和一次 trial 的执行顺序（中）。来源：Harbor 文档 <code>tasks/overview.mdx</code>、<code>tasks/verifier.mdx</code>、<code>tasks/environment.mdx</code>。</figcaption>
+</figure>
+
+<h3>官方最小例子 hello-world</h3>
+<p>原样摘自仓库 <code>examples/tasks/hello-world</code>（为排版合并成一块）：</p>
+<pre><code># instruction.md
+Create a file called hello.txt with "Hello, world!" as the content.
+
+# environment/Dockerfile
+FROM ubuntu:24.04
+WORKDIR /app
+
+# solution/solve.sh
+#!/bin/bash
+echo "Hello, world!" &gt; hello.txt
+
+# tests/test.sh（节选）
+uvx --with pytest==8.4.1 --with pytest-json-ctrf==0.3.5 \
+  pytest --ctrf /logs/verifier/ctrf.json /tests/test_state.py -rA
+if [ $? -eq 0 ]; then echo 1 &gt; /logs/verifier/reward.txt
+else echo 0 &gt; /logs/verifier/reward.txt; fi
+
+# task.toml
+schema_version = "1.4"
+[task]
+name = "harbor/hello-world"
+version = "1.0.0"
+[metadata]
+difficulty = "easy"
+category = "programming"
+[verifier]
+timeout_sec = 120.0
+[agent]
+timeout_sec = 120.0
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0</code></pre>
+<p>注意 <code>test.sh</code> 是一个普通的 shell 脚本，里面跑什么都行：pytest、Blender、一段 Python、调一个 LLM judge。Harbor 只关心它最后在 <code>/logs/verifier/</code> 里写了什么。<code>reward.txt</code> 是一个数（通常 0 或 1）；<code>reward.json</code> 是一组带名字的指标；两个都有时以 JSON 为准。数据集层面再按 mean / sum / min / max 汇总。</p>
+
+<h3>对照：你的茶壶任务</h3>
+<p>把官方最小例子和你手里的茶壶任务放在一起看，就能看出一道「认真做的」Harbor 任务多了什么：</p>
+<table>
+  <thead><tr><th>文件</th><th>hello-world</th><th>teapot-turntable-reconstruction</th></tr></thead>
+  <tbody>
+    <tr><td><code>task.toml</code></td><td>限时、资源</td><td>多了 <code>artifacts = ["/app/output"]</code>（要取回的产物）、<code>[verifier] environment_mode = "separate"</code>（判分在另一个沙箱）、<code>network_mode = "no-network"</code>（agent 和判分都断网）、<code>pass_threshold = 0.97</code>；agent 限时 7200 秒，4 核 16 GB</td></tr>
+    <tr><td><code>environment/</code></td><td>一行 FROM</td><td>基础镜像按哈希钉死、Blender 按校验和下载并自检版本、创建非 root 用户 <code>agent</code>、输入目录设为只读</td></tr>
+    <tr><td><code>tests/</code></td><td>pytest 一个文件</td><td><code>grade.py</code> 编排、<code>measure.py</code> 在后台 Blender 里测量、隐藏真值 <code>reference/truth.bin</code> 和 <code>facts.json</code>（哈希钉死）</td></tr>
+    <tr><td><code>test.sh</code> 的出错处理</td><td>失败就写 0</td><td>判分程序自身出错（退出码 2）时<b>不写奖励</b>，让这次 trial 记为「基础设施错误」而不是 0 分。这一点很重要：环境坏了不应该被当成模型失败。</td></tr>
+  </tbody>
+</table>
+<div class="mine">
+<p>这些区别正是 B 章、C 章里讲的防线落到 Harbor 配置上的样子。你在 3D 任务评审里复跑了 34 个提交，分数和包内记录逐一一致，相当于验证了这套 Harbor 任务的判分是可复现的。</p>
+</div>
+
+<h2>agent、沙箱后端和数据集</h2>
+<ul>
+  <li><b>预集成的 agent</b> 约 45 个，包括 claude-code、codex、gemini-cli、openhands、mini-swe-agent、swe-agent、terminus-2（Terminal-Bench 团队自己的 agent）等；另有两个特殊的：<code>oracle</code> 跑参考解，<code>nop</code> 什么都不做。自定义 agent 实现 <code>BaseAgent</code> 的 <code>run(instruction, environment, context)</code>。</li>
+  <li><b>沙箱后端</b> 约 35 个：本地有 docker（默认）、podman、apple-container、singularity；云上有 daytona、modal、e2b、runloop、gke、ec2、langsmith、prime 等。自定义后端实现 <code>BaseEnvironment</code>（exec、上传下载文件、start、stop）。</li>
+  <li><b>能用 GPU 的后端</b>：daytona、modal、gke、beam、opensandbox、prime、docker。<b>能跑 Windows 任务的</b>：docker、daytona、cua-cloud、use-computer；Windows 任务用 <code>test.bat</code> 和 <code>solve.bat</code>。</li>
+  <li><b>数据集</b>：仓库里的注册表有 80 个条目，例如 terminal-bench 2.0（89 题）、swebench-verified（500）、swebenchpro（731）、swesmith（100）、gaia、gpqa-diamond、spreadsheetbench-verified。另有约 70 个「适配器」，把别的基准转换成 Harbor 任务，包括 swebench、osworld、theagentcompany、tau3-bench。</li>
+</ul>
+<div class="note warn">你 11-19 的调研里记的是「Windows 环境目前只能跑 nop 和 oracle」「只有 Docker、Modal、GKE 后端能用 GPU」。当前文档的列表已经变长。这类能力表变化很快，做决定前要再看一次 <code>docs-mintlify/sandboxes/pre-integrated-sandboxes.mdx</code>，而且「文档列出支持」不等于「你的软件在里面能跑」，要实测。</div>
+
+<h3>Harbor 怎么用于 RL</h3>
+<ul>
+  <li>README 明写的用途之一是「为 RL 优化生成 rollout」；文档的流程图里，奖励和轨迹流向「RL 与上下文优化」，轨迹还流向「SFT 数据与失败分析」。</li>
+  <li><code>harbor traces export</code> 能把一批 trial 的轨迹导出成 Hugging Face 数据集、ShareGPT 或 OpenTelemetry 格式，可以按成功 / 失败筛选。</li>
+  <li>RL 训练框架通过两种方式接 Harbor 任务：Prime Intellect 的 <code>verifiers</code> 库有 <code>HarborTaskset</code>，能直接加载 Harbor 任务；Meta 等发起的 OpenEnv 有 Harbor 集成，用一个捕获代理记录每次 rollout 的 token id 和 logprob 交给训练器。<span class="src"><a href="https://github.com/PrimeIntellect-ai/verifiers">verifiers</a><span class="tag repo full">仓库·读原文</span> <a href="https://openenv.github.io/OpenEnv/main/environments/harbor">OpenEnv × Harbor</a><span class="tag doc full">官方·读原文</span></span></li>
+</ul>
+<p><b>一句话：Harbor 正在成为「任务格式」的事实标准，训练框架往它上面接，而不是它往训练框架上接。</b>这对做环境的一方是好事：按 Harbor 格式交付，买方用什么训练框架都能接。</p>
+
+<h2>ATIF：轨迹怎么记</h2>
+
+<div class="concept">
+  <div class="term">ATIF<em>Agent Trajectory Interchange Format</em></div>
+  <div class="k">解决什么</div><div class="v">每个 agent 产品（Claude Code、Codex、OpenHands……）都有自己的日志格式。想把不同 agent 的过程放在一起比较、筛选成 SFT 数据、或者交给 RL 训练，先得统一格式。</div>
+  <div class="k">定义</div><div class="v">Harbor 项目定义的 agent 轨迹 JSON 格式。一条轨迹 = 元信息 + 按顺序的步骤；每一步记谁说的（system / user / agent）、说了什么、调了哪些工具、工具返回什么、花了多少 token。当前版本 ATIF-v1.8。</div>
+  <div class="k">你的例子</div><div class="v">你在 11-19 的文档里判断：「我们的 Codex 会话、合成的 episode.v2 天然适合转 ATIF；专家的 GUI 点击流适合 AgentNet。」</div>
+</div>
+
+<ul class="reflist">
+  <li>规范：<a href="https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md">rfcs/0001-trajectory-format.md</a><span class="tag doc full">官方·读原文</span>。RFC 头写着状态 Active、2026 年 4 月、更新到 v1.8；v1.7 由 NVIDIA 的作者贡献。RFC 自己只说是 Harbor 项目的标准日志格式，没有写「Terminal-Bench 团队」。</li>
+  <li>用户文档：<a href="https://github.com/harbor-framework/harbor/blob/main/docs-mintlify/agents/atif.mdx">agents/atif.mdx</a>；校验器 <code>python -m harbor.utils.trajectory_validator path/to/trajectory.json</code>。</li>
+</ul>
+
+<h3>一条最小的 ATIF 轨迹</h3>
+<p>摘自官方文档（排版压缩过，内容不变）：</p>
+<pre><code>{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "session-123",
+  "agent": {"name": "my-agent", "version": "1.0.0", "model_name": "openai/gpt-5.6-sol"},
+  "steps": [
+    {"step_id": 1, "source": "user", "message": "Create hello.txt."},
+    {"step_id": 2, "source": "agent", "message": "I'll create it.",
+     "tool_calls": [{"tool_call_id": "call-1", "function_name": "write_file",
+                     "arguments": {"path": "hello.txt", "content": "Hello"}}],
+     "observation": {"results": [{"source_call_id": "call-1", "content": "File created"}]}}
+  ]
+}</code></pre>
+
+<h3>字段一览</h3>
+<table>
+  <thead><tr><th>层</th><th>字段</th><th>用来做什么</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="3">根</td><td><code>schema_version</code>、<code>session_id</code>、<code>trajectory_id</code></td><td>版本与标识</td></tr>
+    <tr><td><code>agent</code>：<code>name</code>、<code>version</code>、<code>model_name</code>、<code>tool_definitions</code></td><td>谁做的；有哪些工具（OpenAI 函数调用格式）</td></tr>
+    <tr><td><code>steps</code>、<code>final_metrics</code>（总 token、总花费、总步数）、<code>subagent_trajectories</code></td><td>过程与汇总；子代理的轨迹可嵌套</td></tr>
+    <tr><td rowspan="4">步</td><td><code>step_id</code>、<code>timestamp</code>、<code>source</code>（system / user / agent）</td><td>顺序与来源</td></tr>
+    <tr><td><code>message</code>（文本或多模态内容，v1.6 起支持图片）、<code>reasoning_content</code></td><td>说了什么、推理内容</td></tr>
+    <tr><td><code>tool_calls</code>、<code>observation.results</code></td><td>调了什么工具，返回什么（用 <code>tool_call_id</code> 对应）</td></tr>
+    <tr><td><code>metrics</code>：token 数、花费，以及 <code>prompt_token_ids</code>、<code>completion_token_ids</code>、<code>logprobs</code></td><td>后三项是给 RL 用的：训练需要模型当时实际生成的 token 和概率</td></tr>
+    <tr><td>步</td><td><code>is_copied_context</code></td><td>上下文被压缩时复制过来的旧步骤；<b>做 SFT 数据时必须过滤掉</b>，否则同一段内容会被学两遍</td></tr>
+  </tbody>
+</table>
+
+<h3>ATIF 和你手上的几种轨迹格式</h3>
+<p>你 11 月梳理过一个很清楚的区分：业界有两种结构，回答两个不同的问题。</p>
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 250" role="img" aria-label="轨迹格式和任务格式">
+  <rect x="20" y="30" width="390" height="200" rx="6" class="s-c6"/>
+  <text x="36" y="56" class="t-c6">轨迹格式：「发生了什么」</text>
+  <text x="36" y="80" class="t-s">一步一行，用来做 SFT 和离线分析</text>
+  <rect x="36" y="96" width="358" height="36" rx="4" class="s-box"/><text x="48" y="119" class="t-s"><tspan class="t-b">ATIF</tspan>　一步 = 一次模型输出 + 工具调用</text>
+  <rect x="36" y="140" width="358" height="36" rx="4" class="s-box"/><text x="48" y="163" class="t-s"><tspan class="t-b">AgentNet</tspan>　一步 = 一张截图 + 一次键鼠</text>
+  <rect x="36" y="184" width="358" height="36" rx="4" class="s-box"/><text x="48" y="207" class="t-s"><tspan class="t-b">自家逐步格式</tspan>　你的中间格式，两者都能导出</text>
+  <rect x="450" y="30" width="390" height="200" rx="6" class="s-c5"/>
+  <text x="466" y="56" class="t-c5">任务 + 环境 + verifier：「从哪出发、做成什么、怎么判」</text>
+  <text x="466" y="80" class="t-s">用来做评测和 RL；轨迹是跑完的副产品</text>
+  <rect x="466" y="96" width="358" height="36" rx="4" class="s-box"/><text x="478" y="119" class="t-s"><tspan class="t-b">Harbor</tspan>　通用：任务目录 + 写奖励的脚本</text>
+  <rect x="466" y="140" width="358" height="36" rx="4" class="s-box"/><text x="478" y="163" class="t-s"><tspan class="t-b">OSWorld</tspan>　具体基准：JSON + 虚拟机快照</text>
+  <rect x="466" y="184" width="358" height="36" rx="4" class="s-box"/><text x="478" y="207" class="t-s"><tspan class="t-b">你的 kit/bench task.json</tspan>　UE 专用</text>
+</svg>
+</div>
+<figcaption><b>图 D-2</b>　两种结构（你 11-19 文档的结论 1）。ATIF 在左边，Harbor 在右边；Harbor 跑完一次 trial 会在 <code>agent/trajectory.json</code> 里留下一条 ATIF，把两边接起来。</figcaption>
+</figure>
+<div class="note warn">ATIF 的「一步」是一次模型调用，粒度对应的是「agent 调工具」，不是人的一次点击。专家在 UE 里点几百下，没有模型输出、没有 token，硬塞进 ATIF 意义不大。专家轨迹用 AgentNet 一类格式更自然；你自己的 agent 跑出来的轨迹用 ATIF。</div>
+
+<h2>和 Terminal-Bench、SWE-bench、OSWorld 的关系</h2>
+<table>
+  <thead><tr><th>基准</th><th>是什么</th><th>怎么判分</th><th>和 Harbor 的关系</th></tr></thead>
+  <tbody>
+    <tr><td><b>Terminal-Bench 2.0</b></td><td>终端里的难任务，89 道，每道有题面、Dockerfile、测试、人写参考解 <span class="tag paper abs">论文·仅摘要</span></td><td>容器里跑测试</td><td>Harbor 就是为它做的；2.0 只能通过 Harbor 跑（<code>harbor run --dataset terminal-bench@2.0</code>）。1.x 的旧运行器已停止推荐。</td></tr>
+    <tr><td><b>SWE-bench / Verified</b></td><td>真实 GitHub issue，让模型改代码库修好；原版 2,294 道（12 个 Python 仓库），Verified 是人工筛过的 500 道</td><td><code>FAIL_TO_PASS</code> 和 <code>PASS_TO_PASS</code> 两组测试都通过；agent 看不到测试</td><td>Harbor 有适配器，把 500 道 Verified 自动转成 Harbor 任务</td></tr>
+    <tr><td><b>OSWorld / Verified</b></td><td>真实桌面系统里的电脑操作任务，369 道，Ubuntu 虚拟机</td><td>每题一对函数：从虚拟机取状态 + 和期望比</td><td>Harbor 有适配器：在 Docker 里套 QEMU/KVM 跑官方虚拟机磁盘，默认 361 道（去掉 8 道需要登录的）</td></tr>
+  </tbody>
+</table>
+<ul class="reflist">
+  <li>Terminal-Bench 2.0 数据：<a href="https://github.com/harbor-framework/terminal-bench-2">harbor-framework/terminal-bench-2</a><span class="tag repo full">仓库·读原文</span>；论文 <a href="https://arxiv.org/abs/2601.11868">arXiv 2601.11868</a><span class="tag paper abs">论文·仅摘要（你的 bench-reading 站里有精读）</span></li>
+  <li>SWE-bench：<a href="https://arxiv.org/abs/2310.06770">arXiv 2310.06770</a><span class="tag paper full">论文·读原文页</span>；<a href="https://openai.com/index/introducing-swe-bench-verified/">Verified 介绍</a><span class="tag doc full">官方·读原文</span></li>
+  <li>OSWorld：<a href="https://arxiv.org/abs/2404.07972">arXiv 2404.07972</a><span class="tag paper full">论文·读原文页</span>；<a href="https://github.com/xlang-ai/OSWorld">仓库</a>；<a href="https://xlang.ai/blog/osworld-verified">OSWorld-Verified</a><span class="tag blog full">博客·读原文</span></li>
+</ul>
+<p>三者的共同点是你已经在 bench-reading 里总结过的第一条：<b>只查终态，不查过程</b>。差别在环境的重量：Terminal-Bench 是一个容器，SWE-bench 是一个仓库加测试，OSWorld 是一整台虚拟机。Harbor 能把三者都装下，靠的是「环境由任务自己描述，判分就是一个写奖励文件的脚本」这两个足够宽的接口。</p>
+
+<h2>把你的 UE 题装进 Harbor：缺什么</h2>
+<p>对照 Harbor 的任务目录，看 mut-p13 的每一部分能不能直接放进去：</p>
+<table>
+  <thead><tr><th>Harbor 要的</th><th>mut-p13 现在有的</th><th>能直接放吗</th></tr></thead>
+  <tbody>
+    <tr><td><code>instruction.md</code></td><td><code>brief.md</code></td><td class="y">能</td></tr>
+    <tr><td><code>environment/</code></td><td>macOS 上的 UE 5.8 + 做旧工程 + 起点脚本</td><td class="n">不能。Harbor 的沙箱后端里没有 macOS 桌面；UE 工程几十 GB，引擎许可要单独确认。Windows + GPU 的后端在列表里，但要实测。</td></tr>
+    <tr><td><code>tests/test.sh</code></td><td><code>mbench.py</code> 判分（要开 UE 离屏渲染）</td><td class="m">逻辑能，运行条件不能：判分需要同一台带 GPU 的机器上的 UE</td></tr>
+    <tr><td><code>solution/solve.sh</code></td><td><code>actions/reference.json</code> + <code>mut_apply.py</code></td><td class="y">能（包一层脚本）</td></tr>
+    <tr><td><code>reward.txt</code></td><td>两层判分（表面 / 实际）</td><td class="y">能，用 <code>reward.json</code> 分别报两层</td></tr>
+  </tbody>
+</table>
+<p>结论：<b>任务描述层可以按 Harbor 格式写，运行层要自己实现一个 Harbor 沙箱后端</b>（实现 <code>BaseEnvironment</code> 的七个方法，背后是你自己的 Windows GPU 机或云主机），或者在交付时只交「任务目录 + 镜像构建说明」，让买方在自己的 GPU 集群上跑。<span class="inf">推断</span>这和 3D 任务的差别正是 Blender 能无头跑在 Linux 容器里，而 UE 的判分要 GPU 渲染。</p>
+
+<h2>其他环境框架（只列查证过的）</h2>
+<table>
+  <thead><tr><th>框架</th><th>是什么</th><th>和 Harbor 的关系</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://github.com/PrimeIntellect-ai/verifiers">verifiers</a>（Prime Intellect）<span class="tag repo full">仓库·读原文</span></td><td>写「训练和评测 LLM 的环境」的库；概念有 Taskset、Harness、Environment、Toolset、Trace；和他们的 Environments Hub、prime-rl 训练框架打通。v0.5.0（2026-12-05）。</td><td>有 <code>HarborTaskset</code>，能加载单步 Harbor 任务</td></tr>
+    <tr><td><a href="https://github.com/openenv/OpenEnv">OpenEnv</a><span class="tag repo full">仓库·读原文</span></td><td>Gym 风格（<code>reset()</code> / <code>step()</code> / <code>state()</code>）的隔离执行环境框架，每个环境是一个 Docker 镜像；接 TRL、SkyRL 等训练器。技术委员会有 Meta PyTorch、Hugging Face、NVIDIA、Microsoft 等。v0.16.0（2026-12-03）。</td><td>有 Harbor 集成，记录 token id 和 logprob 给 RL</td></tr>
+  </tbody>
+</table>
+<div class="note infer">两个框架都选择「消费 Harbor 任务」而不是另立任务格式，说明格式之争暂时收敛在 Harbor 这边。但 Harbor 本身是 2026 年才快速起来的项目，版本号还在 0.x，配置的 schema 版本也在变（官方例子是 1.4，Terminal-Bench 2.0 的任务还是 1.1）。交付时要写明用的 Harbor 版本，像你的 3D 包那样。</div>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>一个 Harbor 任务的 <code>test.sh</code> 在判分时自己崩了（比如真值文件哈希对不上）。它应该写 0 分还是不写？为什么？
+    <details><summary>看答案</summary><div>不写。写 0 会把环境的问题算到模型头上：评测里低估模型，训练里惩罚了可能正确的做法。茶壶任务的做法是判分程序以退出码 2 报基础设施错误、不写 <code>reward.txt</code>，让 Harbor 把这次 trial 记为错误。</div></details></li>
+  <li>ATIF 里为什么要存 <code>completion_token_ids</code> 和 <code>logprobs</code>？只存文本不行吗？
+    <details><summary>看答案</summary><div>RL 更新要用到模型当时实际生成的 token 序列和每个 token 的概率。把文本重新分词不一定能还原出同一个 token 序列，概率也拿不到。存下来才能直接用于策略梯度类的训练。</div></details></li>
+  <li>你要把 30 段专家在 UE 里的操作录屏交给买方做 SFT。用 ATIF 还是 AgentNet 一类的格式？说理由。
+    <details><summary>看答案</summary><div>AgentNet 一类。专家轨迹的一步是一次点击或按键，配一张截图，没有模型输出和 token；ATIF 的一步是一次模型调用。硬转成 ATIF 会丢掉截图和坐标的结构，或者伪造出不存在的模型输出。</div></details></li>
+  <li>Harbor 的 OSWorld 适配器是怎么在一个「容器框架」里跑起一台 Ubuntu 桌面虚拟机的？这对你的 UE 任务有什么启发？
+    <details><summary>看答案</summary><div>在 Docker 容器里跑 QEMU/KVM，加载 OSWorld 官方的虚拟机磁盘，判分用 OSWorld 自己的评估函数读虚拟机状态。启发：Harbor 的「环境」可以是任何东西，只要能被一个后端启动、执行命令、取回文件；UE 任务可以走「自定义后端 + 自己的 GPU 机器」的路，而不必等托管服务支持。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

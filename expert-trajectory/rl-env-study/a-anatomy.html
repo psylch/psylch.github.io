@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · 全景 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 A 章</div>
+  <h1>全景：一个 RL 环境由什么组成</h1>
+  <p class="lede">先把零件认全，再把它们装到你做过的一道真题上。后面每一章都是在放大这张图里的某一块。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>一个 RL 环境有哪七个部件？去掉任何一个会出什么问题？</li>
+    <li>「评测基准」和「RL 训练环境」是不是同一种东西？差在哪？</li>
+    <li>拿你的 UE 破坏题 mut-p13 来说，每个部件对应仓库里的哪个文件或哪段代码？</li>
+  </ol>
+</section>
+
+<h2>先问：RL 环境要解决什么问题</h2>
+
+<p class="lead-in">大模型在预训练和 SFT 之后，学会了「像人那样说话、像示范那样做」。但示范总有尽头：专家只能录那么多条轨迹，而且示范里只有成功路径，没有「我试错了，被纠正」的信号。</p>
+
+<p>强化学习（RL）换了一种教法：<b>不给答案，只给一个能反复试的场地和一个打分的人</b>。模型自己去做，做完被打分，分高的做法被加强。这个「场地 + 打分」就是环境。它的价值在于：只要环境能无限次重置、打分足够可靠，模型就能在里面练出比示范数据更多的东西。</p>
+
+<div class="concept">
+  <div class="term">环境<em>environment</em></div>
+  <div class="k">解决什么</div><div class="v">让模型能自己试、被客观打分、再试，而不依赖人一条条示范。</div>
+  <div class="k">定义</div><div class="v">一个可重置的世界状态，加上一组规定好的动作接口、观测接口和一个打分函数。agent 每做一步，世界状态变化，agent 看到新的观测；一个回合结束时，打分函数给出奖励。</div>
+  <div class="k">你的例子</div><div class="v">UE bench 里的一道题：一个做旧过的 UE 工程（世界状态）+ 截屏、编辑器 Python、命令行（动作和观测）+ 渲染后按块比对的判分程序（打分函数）。</div>
+</div>
+
+<p>经典 RL 教科书把这叫马尔可夫决策过程（MDP）：状态、动作、转移、奖励。放到 LLM agent 上，有三点和教科书不一样，后面会反复用到：</p>
+<ul>
+  <li><b>动作是文本。</b>一次「动作」通常是一次工具调用（跑一段命令、点一下屏幕、写一个文件），参数由模型生成。动作空间不是几个按钮，而是「这些工具 × 任意参数」。</li>
+  <li><b>观测是不完整的。</b>模型看到的是工具返回的文字、截图或日志，看不到整个世界状态。所以严格说是部分可观测（POMDP）。你的 UE 题之所以难，恰恰因为答案「只在画面里」，模型必须主动去看。</li>
+  <li><b>奖励通常只在最后给一次。</b>一个回合可能有上百步，只有交付后判分。这叫稀疏奖励，也是为什么判分必须很准：一次误判就把整条上百步的轨迹都标错了。</li>
+</ul>
+
+<h2>七个部件和它们的关系</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 520" role="img" aria-label="RL 环境七部件关系图">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="s-ah hot" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <!-- 任务定义（左） -->
+  <rect x="14" y="30" width="196" height="300" rx="6" class="s-zone"/>
+  <text x="26" y="52" class="t-b">任务定义</text>
+  <text x="26" y="70" class="t-xs">出题时写好，跑之前不变</text>
+  <rect x="28" y="84" width="168" height="48" rx="4" class="s-c1"/>
+  <text x="40" y="104" class="t-c1">① 任务指令</text>
+  <text x="40" y="122" class="t-s">一句话：要做成什么</text>
+  <rect x="28" y="144" width="168" height="48" rx="4" class="s-c1"/>
+  <text x="40" y="164" class="t-c1">② 初始状态</text>
+  <text x="40" y="182" class="t-s">怎么把世界摆成起点</text>
+  <rect x="28" y="204" width="168" height="48" rx="4" class="s-c5"/>
+  <text x="40" y="224" class="t-c5">⑤ verifier</text>
+  <text x="40" y="242" class="t-s">怎么判做没做成</text>
+  <rect x="28" y="264" width="168" height="48" rx="4" class="s-box2"/>
+  <text x="40" y="284" class="t-b">参考解</text>
+  <text x="40" y="302" class="t-s">证明题是可解的</text>
+
+  <!-- 沙箱（中） -->
+  <rect x="250" y="30" width="370" height="300" rx="6" class="s-c3" style="fill-opacity:.5"/>
+  <text x="264" y="52" class="t-c3">⑥ 沙箱 / 运行环境</text>
+  <text x="264" y="70" class="t-xs">镜像 + 资源 + 隔离；每个回合一份，用完即弃</text>
+  <rect x="276" y="92" width="150" height="120" rx="5" class="s-box"/>
+  <text x="290" y="116" class="t-b">世界状态</text>
+  <text x="290" y="138" class="t-s">文件、工程、数据库、</text>
+  <text x="290" y="156" class="t-s">应用界面、物理场景</text>
+  <text x="290" y="184" class="t-xs">agent 看不到全部</text>
+  <rect x="452" y="92" width="150" height="120" rx="5" class="s-box"/>
+  <text x="466" y="116" class="t-b">agent</text>
+  <text x="466" y="138" class="t-s">模型 + 外壳程序</text>
+  <text x="466" y="156" class="t-s">（harness）</text>
+  <text x="466" y="184" class="t-xs">被训练 / 被评测的对象</text>
+  <path d="M452,130 L428,130" class="s-line hot" marker-end="url(#ahh)"/>
+  <text x="372" y="236" class="t-c4" text-anchor="middle">③ 动作 / 工具</text>
+  <path d="M500,212 C500,250 380,250 370,214" class="s-line" marker-end="url(#ah)"/>
+  <path d="M330,212 C330,290 560,290 560,214" class="s-line" marker-end="url(#ah)"/>
+  <text x="446" y="304" class="t-c7" text-anchor="middle">④ 观测</text>
+  <text x="516" y="246" class="t-xs">命令、点击、写文件</text>
+  <text x="446" y="322" class="t-xs" text-anchor="middle">输出、截图、日志</text>
+
+  <!-- 右：判分与训练 -->
+  <rect x="660" y="84" width="186" height="76" rx="5" class="s-c5"/>
+  <text x="674" y="106" class="t-c5">verifier 执行</text>
+  <text x="674" y="126" class="t-s">读最终状态，算奖励</text>
+  <text x="674" y="146" class="t-xs">最好在另一个隔离环境里</text>
+  <rect x="660" y="190" width="186" height="56" rx="5" class="s-hot"/>
+  <text x="674" y="212" class="t-hot">奖励 reward</text>
+  <text x="674" y="232" class="t-s">0/1，或 0–1 连续分</text>
+  <rect x="660" y="276" width="186" height="54" rx="5" class="s-box2"/>
+  <text x="674" y="298" class="t-b">用途</text>
+  <text x="674" y="318" class="t-s">评测：报分；训练：更新模型</text>
+  <path d="M620,150 L658,124" class="s-line" marker-end="url(#ah)"/>
+  <text x="604" y="142" class="t-xs" text-anchor="end">最终状态</text>
+  <path d="M752,160 L752,188" class="s-line hot" marker-end="url(#ahh)"/>
+  <path d="M752,246 L752,274" class="s-line" marker-end="url(#ah)"/>
+
+  <!-- 任务定义 → 沙箱 -->
+  <path d="M196,168 L274,152" class="s-line" marker-end="url(#ah)"/>
+  <path d="M196,108 L450,100" class="s-line dash" marker-end="url(#ah)"/>
+  <text x="300" y="96" class="t-xs">指令交给 agent</text>
+  <path d="M196,228 C420,380 640,380 690,162" class="s-line dash" marker-end="url(#ah)"/>
+  <text x="420" y="372" class="t-xs" text-anchor="middle">判分代码和答案只在判分时出现，agent 碰不到</text>
+
+  <!-- 轨迹记录（下） -->
+  <rect x="250" y="400" width="370" height="96" rx="6" class="s-c6"/>
+  <text x="264" y="424" class="t-c6">⑦ 轨迹记录</text>
+  <text x="264" y="446" class="t-s">每一步的动作、观测、模型输出、耗时，以及最后的奖励</text>
+  <text x="264" y="468" class="t-s">→ SFT 数据（挑好的轨迹）　→ 失败分析　→ 审计有没有钻空子</text>
+  <text x="264" y="486" class="t-xs">格式例：ATIF（D 章）、AgentNet、你的自家逐步格式</text>
+  <path d="M446,330 L446,398" class="s-line" marker-end="url(#ah)"/>
+  <path d="M752,330 C752,440 640,450 622,446" class="s-line" marker-end="url(#ah)"/>
+</svg>
+</div>
+<figcaption><b>图 A-1</b>　七个部件。左边是出题时写好的东西，中间是每个回合新开的一份沙箱，右边是判分和用途，底下是全程记录。红线是这张图里最要紧的一条：奖励只由 verifier 读最终状态算出来，不听 agent 自己怎么说。</figcaption>
+</figure>
+
+<p>逐个说一句它是干什么的，以及缺了会怎样：</p>
+
+<table>
+  <thead><tr><th>部件</th><th>它回答的问题</th><th>做坏了 / 缺了会怎样</th></tr></thead>
+  <tbody>
+    <tr><td><b>① 任务指令</b></td><td>要做成什么？</td><td>写得太直白，做法跟着就出来了，题变成「读题理解」；写得含糊又没定义清楚，判分会冤枉对的做法。</td></tr>
+    <tr><td><b>② 初始状态</b></td><td>从哪里开始？</td><td>太干净，模型靠「找唯一的例外」就能做；起点里留着答案（备份、git 历史、旧版本文件），模型直接抄。</td></tr>
+    <tr><td><b>③ 动作 / 工具</b></td><td>agent 能做什么？</td><td>限制太死，测的是「会不会用这套工具」而不是能力；放得太开，agent 可以去改判分程序、上网找答案。</td></tr>
+    <tr><td><b>④ 观测</b></td><td>agent 能看到什么？</td><td>看不到关键信息（比如没截图能力）就成了不可解题；看到不该看的（隐藏测试、参考答案）就成了送分题。</td></tr>
+    <tr><td><b>⑤ verifier / reward</b></td><td>怎么算做成了？</td><td>假阳性：没做对也给分，训练会学会钻空子。假阴性：做对了不给分，训练会惩罚正确行为。B 章整章讲它。</td></tr>
+    <tr><td><b>⑥ 沙箱</b></td><td>在哪里跑、怎么隔开、怎么重置？</td><td>不隔离：agent 改坏宿主（你遇到过引擎目录被改）。不可重置：没法并行、没法复现。不确定：同一份提交判两次分数不同。C 章整章讲它。</td></tr>
+    <tr><td><b>⑦ 轨迹记录</b></td><td>过程发生了什么？</td><td>没有记录，就无法审计钻空子、无法做失败分析、也拿不到 SFT 数据。</td></tr>
+  </tbody>
+</table>
+
+<div class="note key">参考解不算环境的「运行时部件」，但它是出题必须交的东西：它证明这道题在这个环境里能做到满分。没有参考解的题，你无法区分「模型太弱」和「题本身做不到」。</div>
+
+<h2>拆一道真题：mut-p13「东边河岸看着不对劲」</h2>
+
+<p>这是你 11 月底在 UE 5.8 上跑通的破坏题之一。在一个做旧过的户外场景包里，把东岸 3 个物体的材质换成了工程里别处正在用的木头材质（借值），然后给 agent 一句含糊的投诉。</p>
+
+<blockquote class="note">东边河岸那一带看着有点不对劲，有东西的样子和它该有的不太一样，具体是哪儿我也说不上来。帮我找出问题并修好，其他地方保持原样。改完存盘就算交付。</blockquote>
+
+<table>
+  <thead><tr><th>部件</th><th>在 mut-p13 里是什么</th><th>落在题目包的哪里</th></tr></thead>
+  <tbody>
+    <tr><td><b>① 指令</b></td><td>上面那句话。由固定模板生成：区域名 + 一句含糊的感觉，不点名物体、不说是哪类毛病。</td><td><code>brief.md</code></td></tr>
+    <tr><td><b>② 初始状态</b></td><td>做旧后的正确工程（一个开放许可的 UE 场景），再按 <code>start.json</code> 把 3 个物体的材质换掉，最后全工程重存一遍（抹掉「只有被改的文件是新版本」这个痕迹）。</td><td><code>task.json</code> 的 <code>golden</code> 和 <code>start_steps</code>；<code>actions/start.json</code>；一个做旧脚本</td></tr>
+    <tr><td><b>③ 动作 / 工具</b></td><td>不限接口：截屏加点按、在打开的编辑器里跑 Python、无界面编辑器跑脚本、命令行写代码。可写范围限定为 <code>Content/</code> 和 <code>Config/</code>。</td><td><code>task.json</code> 的 <code>writable</code></td></tr>
+    <tr><td><b>④ 观测</b></td><td>截图、Python 脚本的输出、编辑器日志。答案只在画面里，属性和文件名里都已经抹掉了线索（这是出题规则里「约束 A」的目的）。</td><td>出题规则：先抹线索再出题</td></tr>
+    <tr><td><b>⑤ verifier</b></td><td>五项检查，分两层：表面层「投诉的那个机位看着对了」；实际层「整个东岸所有机位对、西岸没被改坏、灯没动、目标物体的材质和正确版本一致」。画面比对按 20×20 像素块、和 6 次参考渲染的噪声比。</td><td><code>task.json</code> 的 <code>checks</code>；一个判分脚本</td></tr>
+    <tr><td><b>⑥ 沙箱</b></td><td>那台 Mac 上的 UE 5.8，包在 <code>sandbox-exec</code> 里：不能上外网、读不到私人目录、引擎目录只读。同一时间只跑一个带界面的 UE 任务。</td><td>一个包装好的启动脚本，外加一份越界事故记录</td></tr>
+    <tr><td><b>⑦ 轨迹</b></td><td>做题子代理的完整操作记录，事后审计有没有读规则以外的地方、靠什么线索找到答案。</td><td>试点结果与审计记录</td></tr>
+    <tr><td><b>参考解 + 错解</b></td><td>参考修法（三处都改回）和一个「只修一处」的偷懒修法。过门规则：起点必须判不过，参考必须判过，偷懒修法必须表面过、实际不过。</td><td><code>actions/reference.json</code>、<code>actions/lazy_fix_one_cause.json</code>；一条过门命令</td></tr>
+  </tbody>
+</table>
+
+<div class="mine">
+<p>这道题的结果本身就是一堂课：AI 用 5 分钟靠结构对比找到 3 处线索，只在截图里确认了 1 处并修好，另 2 处判成「本来就这样」没改；修好的那处换回的是做旧时复制的同参数材质，又被「按名字比」的检查判错。前一条说明题有效（答案只在画面里时模型会漏），后一条是判分的假阴性。你随后定下的规则「判分只看渲染结果，资产层检查只写进报告」就是从这里来的。</p>
+</div>
+
+<h2>评测基准和训练环境：同一种东西的两种用法</h2>
+
+<p>你在 11-30 的现状思考里已经写过这个判断，这里把它和业界的说法对上。</p>
+
+<div class="concept">
+  <div class="term">bench 与 RL 环境<em>benchmark vs. training environment</em></div>
+  <div class="k">解决什么</div><div class="v">分清「测模型」和「训模型」对同一套零件的不同要求，避免拿评测的标准去做训练数据，或反过来。</div>
+  <div class="k">定义</div><div class="v">两者都是「指令 + 初始状态 + 判分」。留作测试、不进训练的叫 bench；拿去让模型反复做、用奖励更新模型的叫训练环境。</div>
+  <div class="k">你的例子</div><div class="v">你的阶段复盘：「Bench 和 RL 任务是同一种东西的两种用法，都是『指令 + 初始状态 + 判分』，一个留作测试，一个拿去训练。」</div>
+</div>
+
+<table>
+  <thead><tr><th></th><th>评测（bench）</th><th>训练（RL 环境）</th></tr></thead>
+  <tbody>
+    <tr><td>要多少题</td><td>几十到几百道，精</td><td>几千到几万道，量大，同一题型能变出很多份</td></tr>
+    <tr><td>判分要什么</td><td>精确、能人工逐题复核；0/1 就够</td><td>经得住几百万次优化去钻；最好有连续分（部分完成给部分分），信号才密</td></tr>
+    <tr><td>难度分布</td><td>拉开模型差距，最强模型 30–60% 最好</td><td>落在「当前模型偶尔做得到」的区间；全对或全错的题对训练没有信号</td></tr>
+    <tr><td>最怕什么</td><td>污染（题被训练过）、假阳性让分数虚高</td><td>reward hacking：模型找到判分的漏洞，分数涨、能力不涨</td></tr>
+    <tr><td>跑多少次</td><td>每个模型跑几遍</td><td>每题跑几十次（一组 rollout），反复跑</td></tr>
+  </tbody>
+</table>
+
+<p>你在 3D 重建任务评审里已经碰到了这个区别：茶壶题的判分「任何一项不过封顶 0.70」，对评测是好设计（不全对就不及格），对训练是坏设计（差一点的和完全不行的落在同一档，信号被吃掉了）。你在评审里建议「去掉封顶或训练时用未封顶均分」，就是在把一个 bench 改造成训练环境。</p>
+
+<div class="mine">
+<p>对应你做过的 3D 重建 Harbor 任务评审里「RL 适用性」那一节：同一个判分规则，评测用和训练用要分开定。</p>
+</div>
+
+<h2>一次训练迭代长什么样</h2>
+
+<p>为了后面讲成本和规模时有个画面，这里把一次「在线 RL」训练迭代按时间顺序摆出来。现在主流的 LLM RL 算法（如 GRPO 一类）都要求同一道题跑一组 rollout，比较组内谁好谁差。</p>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 230" role="img" aria-label="一次训练迭代">
+  <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect x="10" y="40" width="130" height="70" rx="5" class="s-c1"/><text x="24" y="66" class="t-c1">抽一批题</text><text x="24" y="88" class="t-s">比如 64 道</text>
+  <rect x="170" y="40" width="160" height="70" rx="5" class="s-c3"/><text x="184" y="66" class="t-c3">每题开 N 个沙箱</text><text x="184" y="88" class="t-s">N = 8–64，并行</text>
+  <rect x="360" y="40" width="150" height="70" rx="5" class="s-box"/><text x="374" y="66" class="t-b">模型做题</text><text x="374" y="88" class="t-s">几十到几百步</text>
+  <rect x="540" y="40" width="140" height="70" rx="5" class="s-c5"/><text x="554" y="66" class="t-c5">verifier 判分</text><text x="554" y="88" class="t-s">得到 N 个奖励</text>
+  <rect x="710" y="40" width="140" height="70" rx="5" class="s-hot"/><text x="724" y="66" class="t-hot">更新模型</text><text x="724" y="88" class="t-s">组内比较，好的加强</text>
+  <path d="M140,75 L168,75" class="s-line" marker-end="url(#ah2)"/><path d="M330,75 L358,75" class="s-line" marker-end="url(#ah2)"/><path d="M510,75 L538,75" class="s-line" marker-end="url(#ah2)"/><path d="M680,75 L708,75" class="s-line" marker-end="url(#ah2)"/>
+  <path d="M780,110 C780,190 80,190 75,112" class="s-line dash" marker-end="url(#ah2)"/>
+  <text x="430" y="182" class="t-xs" text-anchor="middle">下一轮迭代；整个训练要跑几百到几千轮</text>
+  <text x="430" y="216" class="t-s" text-anchor="middle">一次迭代 = 64 题 × 16 次 = 1024 个沙箱回合。环境慢 1 分钟，就是 1024 分钟的机器时间。</text>
+</svg>
+</div>
+<figcaption><b>图 A-2</b>　在线 RL 的一次迭代。数字是示意，用来感受量级，不是某家的配置。如果同一题 N 次全对或全错，组内没有差别，这道题这一轮就没有训练信号。</figcaption>
+</figure>
+
+<p>从这张图能直接推出三件后面会反复出现的事：</p>
+<ol>
+  <li><b>环境的速度和稳定性就是成本。</b>开一个沙箱 1 秒还是 1 分钟、一次判分 10 秒还是 10 分钟，乘上几十万次回合，差的是几个数量级的钱（C 章、H 章）。</li>
+  <li><b>难度要落在中间。</b>当前模型永远做不出来的题，和永远做得出来的题，一样没用（B 章「难度校准」）。</li>
+  <li><b>判分要扛得住被优化。</b>评测时一道题的漏洞只影响一个分数；训练时模型会在几千次尝试里找到它，然后把它当成主要策略（B 章「防取巧」）。</li>
+</ol>
+
+<div class="note infer">一次迭代的数字是为了说明量级而设的。各家实际的组大小、批大小差别很大，且多数不公开。Mechanize 在一篇博客里给过他们估算用的数字（每次运行约 50 万 token、一组 64 次，估出每个任务一次约 480 美元），见 F 章。</div>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>为什么说「起点里留着改之前的副本」会让一道题失效？用七部件的说法回答它坏在哪个部件上。
+    <details><summary>看答案</summary><div>坏在②初始状态（以及④观测：agent 能看到不该看到的东西）。模型不需要做题要考的能力，比对一下副本就知道该改什么。你在第一轮里遇到过：别人搭的真实场景上 3 道「按参考图修回去」全满分，因为工程里留着改之前的副本。</div></details></li>
+  <li>mut-p13 里，「只修一处」的偷懒修法应该在哪一层判过、哪一层判不过？为什么要专门准备这个错解？
+    <details><summary>看答案</summary><div>表面层能过（投诉的那个机位看着对了），实际层不过（东岸其他机位还有问题）。专门准备它是为了证明 verifier 能把「看起来做完了」和「实际做对了」分开，这正是这个 bench 想测的那件事。</div></details></li>
+  <li>一道题在训练时 16 次 rollout 全部得 1 分。这道题对训练有没有用？对评测呢？
+    <details><summary>看答案</summary><div>对这一轮训练基本没用：组内没有好坏差别，没有梯度信号（除非算法另有设计）。对评测，它说明这道题对这个模型太简单，区分度低，也应该被换掉或加难。</div></details></li>
+  <li>你会怎么向一个没做过 RL 的同事解释「verifier 只读最终状态，不听 agent 自己怎么说」这条原则？举一个违反它的后果。
+    <details><summary>看答案</summary><div>agent 说「我修好了」不是证据，判分要自己去环境里取证。违反它的后果：模型学会在结尾写「已完成并验证」，而不真去做；或者像 CraftBench-UE 观察到的那样，agent 的自检只查资产、不查运行时，自己说过了，实际没过。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

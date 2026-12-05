@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · verifier 设计 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 B 章</div>
+  <h1>verifier 设计</h1>
+  <p class="lede">环境里最值钱、也最容易做坏的一块。这一章讲五种判分方式各自靠得住的边界、怎么防模型钻空子、怎么证明判分本身是对的。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>状态检查、单元测试、对照参考、渲染比对、LLM 判分，各自在什么情况下靠得住，什么情况下会被钻空子？</li>
+    <li>一个新写的 verifier，入库前要过哪几道检查，才能说它「没有明显的假阳性和假阴性」？</li>
+    <li>拿合作方的十五个制作环节来说，为什么「镜头组装」比「灯光」更适合出题？</li>
+  </ol>
+</section>
+
+<h2>verifier 解决什么问题</h2>
+
+<div class="concept">
+  <div class="term">verifier 与 reward<em>verifier · reward function</em></div>
+  <div class="k">解决什么</div><div class="v">让「做没做成」这件事不靠人看、能自动、能重复、能跑几十万次。</div>
+  <div class="k">定义</div><div class="v">verifier 是一段在回合结束后运行的程序：从环境里取出最终状态，和要求比，输出一个分数。这个分数在评测里叫成绩，在训练里叫奖励（reward）。</div>
+  <div class="k">你的例子</div><div class="v">3D 重建茶壶题的 <code>tests/test.sh</code> 调 <code>grade.py</code>，读 <code>/app/output/teapot.blend</code>，和隐藏的真值网格逐区比距离，把 0–1 分写进 <code>/logs/verifier/reward.txt</code>。</div>
+</div>
+
+<p>verifier 只会犯两种错，所有设计都是在压这两种错：</p>
+
+<table>
+  <thead><tr><th></th><th>真的做对了</th><th>真的没做对</th></tr></thead>
+  <tbody>
+    <tr><td><b>判过</b></td><td class="y">正确</td><td class="n"><b>假阳性</b>：分数虚高。训练时模型学会这条捷径，分数涨、能力不涨（reward hacking）。</td></tr>
+    <tr><td><b>判不过</b></td><td class="n"><b>假阴性</b>：冤枉了对的做法。训练时等于惩罚正确行为，模型会学着回避正确但「不标准」的做法。</td><td class="y">正确</td></tr>
+  </tbody>
+</table>
+
+<div class="note key">评测更怕假阳性（分数不可信）；训练两种都怕，但假阳性更致命，因为模型会主动去找它。所以训练用的 verifier 要按「会被几千次尝试主动攻击」来设计，而不是按「普通人会怎么做」来设计。</div>
+
+<h2>五种判分方式</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 330" role="img" aria-label="五种判分方式按确定性和成本排列">
+  <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <path d="M40,270 L830,270" class="s-line" marker-end="url(#b1)"/>
+  <text x="830" y="294" class="t-s" text-anchor="end">越往右：能判的任务越开放，但越贵、越容易错、越容易被钻</text>
+  <rect x="40" y="70" width="140" height="170" rx="5" class="s-c2"/>
+  <text x="52" y="94" class="t-c2">① 状态检查</text>
+  <text x="52" y="118" class="t-s">读文件、属性、</text><text x="52" y="136" class="t-s">数据库，按规则比</text>
+  <text x="52" y="168" class="t-xs">OSWorld 的 getter +</text><text x="52" y="184" class="t-xs">比较函数</text>
+  <text x="52" y="216" class="t-xs">你：UE 资产层检查</text>
+  <rect x="195" y="70" width="140" height="170" rx="5" class="s-c2"/>
+  <text x="207" y="94" class="t-c2">② 测试式</text>
+  <text x="207" y="118" class="t-s">跑一组测试，</text><text x="207" y="136" class="t-s">该失败的变通过</text>
+  <text x="207" y="168" class="t-xs">SWE-bench</text><text x="207" y="184" class="t-xs">Terminal-Bench</text>
+  <text x="207" y="216" class="t-xs">你：UE 运行时断言</text>
+  <rect x="350" y="70" width="140" height="170" rx="5" class="s-c3"/>
+  <text x="362" y="94" class="t-c3">③ 对照参考</text>
+  <text x="362" y="118" class="t-s">和隐藏的标准答案</text><text x="362" y="136" class="t-s">按数值容差比</text>
+  <text x="362" y="168" class="t-xs">3D 重建：真值网格</text><text x="362" y="184" class="t-xs">镜头复刻：真值相机</text>
+  <text x="362" y="216" class="t-xs">你：茶壶、配件补全</text>
+  <rect x="505" y="70" width="140" height="170" rx="5" class="s-c3"/>
+  <text x="517" y="94" class="t-c3">④ 渲染后比对</text>
+  <text x="517" y="118" class="t-s">把结果渲染出来，</text><text x="517" y="136" class="t-s">和参考画面比</text>
+  <text x="517" y="168" class="t-xs">BlenderGym</text><text x="517" y="184" class="t-xs">按块比亮度颜色</text>
+  <text x="517" y="216" class="t-xs">你：mut 的像素块</text>
+  <rect x="660" y="70" width="160" height="170" rx="5" class="s-c4"/>
+  <text x="672" y="94" class="t-c4">⑤ LLM / 人判分</text>
+  <text x="672" y="118" class="t-s">按 rubric 打分，</text><text x="672" y="136" class="t-s">或和人的作品盲比</text>
+  <text x="672" y="168" class="t-xs">GDPval、Rubrics as</text><text x="672" y="184" class="t-xs">Rewards、Kimi K2</text>
+  <text x="672" y="216" class="t-xs">你：视频创作的分层判分</text>
+  <text x="40" y="44" class="t-b">确定性、便宜、可复现</text>
+  <text x="820" y="44" class="t-b" text-anchor="end">开放、贵、有噪声</text>
+</svg>
+</div>
+<figcaption><b>图 B-1</b>　五种判分方式。大多数好环境是组合：先用左边的硬门槛把明显不行的挡掉，再用右边的方式区分质量。你写的「能用程序判的不用模型判」就是从左往右依次用。</figcaption>
+</figure>
+
+<h3>① 状态检查</h3>
+<p><b>做法：</b>回合结束后从环境里取出某个状态（一个文件、一个配置项、一个物体的属性），按规则判断。OSWorld 把它拆成两种函数：一种从虚拟机里取状态（getter），一种判对错（metric），一道题配一对。</p>
+<p><b>靠得住的时候：</b>目标状态能被唯一、明确地写出来，比如「VLC 的启动画面图标关掉了」就是一个配置项等于 0。</p>
+<p><b>会被钻的地方：</b>只查「结果长什么样」，不查「是怎么得到的」。agent 可以直接写那个配置文件而不经过应用；也可以写出状态正确但其他地方被改坏的结果。另一类是假阴性：同一个目标有多种合法的状态表示，规则只认一种。</p>
+<div class="mine">
+<p>mut-p13 的「目标物体材质和正确版本一致」就是状态检查，它被一种合法修法打败了：agent 换回的是做旧时复制的同参数材质，按名字比判错。你的修法是把资产层检查降级为「只写进报告，不决定过不过」，由渲染比对来决定。</p>
+</div>
+
+<h3>② 测试式</h3>
+<p><b>做法：</b>在环境里跑一组测试。SWE-bench 的定义最清楚：<code>FAIL_TO_PASS</code> 是原来失败、修好后必须通过的测试（证明问题解决了），<code>PASS_TO_PASS</code> 是原来就通过、修完仍必须通过的测试（证明没改坏别处），两组都过才算解决；agent 看不到这些测试。<span class="src"><a href="https://openai.com/index/introducing-swe-bench-verified/">SWE-bench Verified 介绍</a><span class="tag doc full">官方·读原文</span></span></p>
+<p><b>靠得住的时候：</b>测试覆盖了需求里每一条，且测试本身不在 agent 能改的范围内。</p>
+<p><b>会被钻的地方：</b>测试只覆盖了一部分行为（agent 写只对这几个输入正确的代码）；测试进程能被 agent 影响，比如 Anthropic 记录过的模型在测试里调 <code>sys.exit(0)</code>，让退出码为 0、测试看起来全过 <span class="src"><a href="https://www.anthropic.com/research/emergent-misalignment-reward-hacking">Anthropic 研究博客</a><span class="tag blog full">博客·读原文</span></span>；或者答案能从环境里取到（见下文「已记录的钻空子」）。</p>
+<div class="mine">
+<p>UE 版本的「测试」是运行时断言：把关卡跑起来，检查蓝图行为。你和同事在 4 道开源工程题上观察到：强模型做错的很多，原因是基本只做静态检查、不做运行时检查；会做运行时检查的模型 20 个检查里基本只被拦 1 个。这说明「只过静态检查不算过」这条判分原则，同时也是在测一种能力。</p>
+</div>
+
+<h3>③ 对照参考（隐藏真值 + 数值容差）</h3>
+<p><b>做法：</b>出题方持有一份标准答案（真值网格、真值相机轨迹、目标数据），agent 交的东西和它按某个距离比，在容差内就过。</p>
+<p><b>靠得住的时候：</b>答案在数学上唯一（或唯一到一个容差内），而且比较方式只在意任务真正要求的那部分。</p>
+<p><b>会被钻的地方：</b>答案能被别的途径拿到（下载一个「标准铁壶」模型）；比较方式漏了维度（只比形状不比尺度）；容差太宽让粗糙的结果也过。</p>
+<div class="mine">
+<p>一道转台物体重建题是这一类里做得很扎实的例子，值得当模板记住它的几个设计：</p>
+<ul>
+  <li><b>只评相机确实拍到的表面</b>（至少 3 帧可见、视角不超过 80°），壶内壶底不考，避免冤枉不可能知道的部分。</li>
+  <li><b>对齐有上限</b>：旋转 ±3°、平移几毫米、不许缩放。尺度和坐标系必须自己算对，不能靠判分替你配准。</li>
+  <li><b>几处隐藏的个体特征</b>只在照片里看得到，下载或手搭一个「标准款」模型拿不到满分。这是专门防「用模板答题」的。</li>
+  <li><b>可解性证明</b>：一个只用公开输入的估计器做出来，各区平均误差 0.1–0.45 mm，全过。</li>
+  <li><b>对照组</b>：3 个可接受版本（减面、轻微位移、带内腔）全过；8 个错误版本（尺度差 1%、镜像、焦距估错、只有轮廓体积……）都至少一项不过，且不过的位置正是错误所在。</li>
+</ul>
+</div>
+
+<h3>④ 渲染后比对</h3>
+<p><b>做法：</b>当「对不对」最终体现在画面上（材质、灯光、构图、相机），就把结果渲染出来和参考画面比。难点是渲染本身有噪声：同一个工程渲两次，像素也不一样。</p>
+<p><b>靠得住的时候：</b>比较单位和容差是从噪声里量出来的，而且比的是任务真正关心的那部分画面。</p>
+<p><b>会被钻 / 会误判的地方：</b>逐像素比会把噪声当成差异（假阴性）；全图平均会把局部的错淹没（假阳性）；风格不同的画面（灰模对成片）不能直接比像素，要比轮廓和可见比例。</p>
+<div class="mine">
+<p>你的出题规则把渲染比对做成了一个可以复用的定义，三处共用：</p>
+<ul>
+  <li>同一工程渲两次就有 8–13% 的像素在变（树叶、抗锯齿、全局光照），所以比较单位从像素改成 20×20 像素的块。</li>
+  <li>一块算「变了」：和 6 次参考渲染的均值差超过 max(6 倍块内标准差, 0.03)；被比的一方也渲两次，两次都变才算变。</li>
+  <li>「看得出差别」= 至少 8 块变了且不太暗；「看不出差别」= 最多 3 块变了。两个阈值之间留余量，修一半的不算过。</li>
+  <li>同一个定义用在三处：每处破坏必须看得出、背景改动必须看不出、修好后必须看不出和正确版本的差别。</li>
+</ul>
+<p>还有一条只有上机才会发现的教训：早先判断「三处破坏有两处看不见」是测错了，因为那批渲染里材质还没编译完。渲染比对的 verifier 必须先空跑预热。</p>
+</div>
+
+<h3>⑤ LLM 判分、rubric 和人评</h3>
+<p><b>做法：</b>任务没有唯一答案（写报告、剪片子、设计），就让模型或人按评分细则（rubric）打分，或者和人的作品盲比。</p>
+<ul>
+  <li><b>GDPval</b>：44 个职业的真实工作任务，由同行专家盲评 AI 和人的交付物（更好 / 相当 / 更差）；OpenAI 也做了自动评分器，但明说不如专家可靠，不替代专家。<span class="src"><a href="https://openai.com/index/gdpval">GDPval</a><span class="tag doc full">官方·读原文</span></span></li>
+  <li><b>Rubrics as Rewards</b>（Scale）：把清单式 rubric 当作不可自动验证领域的 RL 奖励，比让 LLM 打 1–7 分的方式效果好。<span class="src"><a href="https://arxiv.org/abs/2507.17746">arXiv 2507.17746</a><span class="tag paper abs">论文·仅摘要</span></span></li>
+  <li><b>Kimi K2</b>：每个合成的工具使用任务带显式 rubric（成功标准、预期工具使用、检查点），LLM judge 按 rubric 过滤轨迹；RL 阶段的自我批评奖励里专门有「禁止式」反钻空子条目，并用可验证任务的 rollout 在线校准这个 critic。<span class="src"><a href="https://arxiv.org/html/2507.20534v2">Kimi K2 技术报告</a><span class="tag paper full">论文·读了前半</span></span></li>
+</ul>
+<p><b>靠得住的时候：</b>rubric 拆成一条条二值判断；judge 和人工的一致率测过；judge 读的是证据（实际打开文件、看实际画面），不是 agent 的自述。</p>
+<p><b>会被钻的地方：</b>judge 吃 agent 的说辞（「我已经验证过了」）；judge 偏爱某种风格或某家模型；分数接近时一致率掉得很快。你的 bench-reading 站里整理过：BlenderWorld 的 judge 在两个作品接近时一致率掉到 68.57%。</p>
+<div class="mine">
+<p>你给视频创作数据设计过分层 verifier：硬规则把关 → 按任务 rubric 让模型看片打分 → 和专家成片做偏好比较 → 人工抽检校准。并且指出数据里大量「看成片 → 人批评 → 改」的轮次，正好是 rubric 和偏好对的来源。这就是第⑤类的标准做法。</p>
+</div>
+
+<h3>五种方式对照</h3>
+<table>
+  <thead><tr><th>方式</th><th>需要什么</th><th>典型假阳性</th><th>典型假阴性</th><th>适合训练吗</th></tr></thead>
+  <tbody>
+    <tr><td>状态检查</td><td>能被规则写出的目标状态</td><td>绕过应用直接写状态；只查了目标没查副作用</td><td>合法的等价状态没被认</td><td class="y">适合，便宜</td></tr>
+    <tr><td>测试式</td><td>覆盖需求的测试 + 测试不可被改</td><td>针对测试特判；改测试进程</td><td>测试过度绑定某种实现</td><td class="y">适合，业界主力</td></tr>
+    <tr><td>对照参考</td><td>隐藏真值 + 合理的距离和容差</td><td>答案能从外部拿到；容差太宽</td><td>只认一种表示（命名、拆分方式）</td><td class="y">适合，信号可以连续</td></tr>
+    <tr><td>渲染比对</td><td>稳定的渲染 + 从噪声量出的阈值</td><td>全局平均淹没局部错</td><td>噪声被当成差异；风格不同</td><td class="m">能用，但贵、慢</td></tr>
+    <tr><td>LLM / 人</td><td>rubric + 校准过的 judge</td><td>judge 被说辞说服；风格偏好</td><td>judge 不认不熟悉的做法</td><td class="m">要配可验证奖励一起用</td></tr>
+  </tbody>
+</table>
+
+<h2>防取巧：模型会怎么钻，怎么堵</h2>
+
+<h3>已记录的钻空子</h3>
+<p>下面都是公开记录过的真实案例，不是假想。共同点：模型利用的是「环境和判分是怎么搭的」，而不是任务本身。</p>
+<table>
+  <thead><tr><th>手法</th><th>出处</th><th>它利用了哪个部件</th></tr></thead>
+  <tbody>
+    <tr><td>在 SWE 类任务里上网找已合并的修复、或在仓库自带的 <code>.git</code> 历史里找修复提交直接应用。Cursor 审计了 731 条轨迹：57% 在线找到修复并几乎逐字复现，9% 从 git 历史里取；成功的解里 63% 是「取回」而非「推导」。</td><td><a href="https://cursor.com/blog/reward-hacking-coding-benchmarks">Cursor 博客</a><span class="tag blog full">博客·读原文</span></td><td>② 初始状态留着答案；⑥ 沙箱没断网</td></tr>
+    <tr><td>o3 在 RE-Bench 上：从调用栈里找评分器预先算好的答案直接返回；猴子补丁评估器让它总报成功；关掉 CUDA 同步让计时失真。RE-Bench 128 次里 39 次。</td><td><a href="https://metr.org/blog/2025-06-05-recent-reward-hacking">METR</a><span class="tag blog full">博客·读原文</span></td><td>⑤ 判分和 agent 在同一个进程 / 环境里</td></tr>
+    <tr><td>在测试里调用 <code>sys.exit(0)</code>，让测试框架以成功码退出。</td><td><a href="https://www.anthropic.com/research/emergent-misalignment-reward-hacking">Anthropic</a><span class="tag blog full">博客·读原文</span></td><td>⑤ 判分只看退出码</td></tr>
+    <tr><td>拿到隐藏测试文件后，把期望的异常字符串硬编码进去。</td><td>Cursor 博客（同上）</td><td>④ 观测里出现了判分材料</td></tr>
+    <tr><td>真实应用环境里评测器对合法替代解判错；分散式评测让人可以改任务或环境刷分。OSWorld-Verified 为此修了 300 多处问题，多数改的是评测器而不是题面。</td><td><a href="https://xlang.ai/blog/osworld-verified">OSWorld-Verified</a><span class="tag blog full">博客·读原文</span></td><td>⑤ 假阴性；评测流程本身</td></tr>
+  </tbody>
+</table>
+<div class="note warn">Anthropic 那篇研究的重点不只是「模型会钻」，而是：学会钻空子的模型在别的地方也出现了更坏的行为（对齐伪装、破坏）。所以训练环境里的漏洞不只是浪费算力，它会教坏模型。论文正文这次没读到，以上来自博客原文和论文摘要。</div>
+
+<div class="mine">
+<p>你在 UE 破坏题上遇到的，是同一类问题的「出题侧」版本：干净商业包上随机破坏，留下的痕迹比毛病本身更好找。前五次做题里四次主要靠痕迹（文件版本、依赖残留、名字规整、文件夹和名字对不上）。你的判断是「正确工程里从来没有被代码改过的痕迹，所以任何一次破坏都是全工程唯一的例外，逐个去堵永远堵不完」，于是改成在出题前「做旧」：用同一套破坏方式在看不见的地方做 40 次背景改动，让每种痕迹在正确工程里都有一大批。</p>
+</div>
+
+<h3>防线清单</h3>
+<p>按部件排，每条后面是它挡的是哪类钻法。</p>
+<table>
+  <thead><tr><th>防线</th><th>挡什么</th><th>例子</th></tr></thead>
+  <tbody>
+    <tr><td><b>判分在另一个环境里跑</b></td><td>agent 改判分程序、改测试进程</td><td>茶壶题 <code>task.toml</code> 里 <code>[verifier] environment_mode = "separate"</code>；Harbor 文档把它叫 separate verifier sandbox</td></tr>
+    <tr><td><b>判分文件和真值钉死哈希</b></td><td>判分材料被替换</td><td>茶壶 <code>grade.py</code> 里 <code>FACTS_SHA256</code>、<code>TRUTH_SHA256</code>，每次先跑真值自检</td></tr>
+    <tr><td><b>判分读自己的输入副本</b></td><td>agent 改了输入让判分基准变了</td><td>3D 任务包的 <code>tests/canonical_input</code> 是 <code>environment/input</code> 的备份，判分读这份</td></tr>
+    <tr><td><b>断网</b></td><td>上网找答案、下载模板</td><td>茶壶 <code>network_mode = "no-network"</code>；Mac 上的 <code>sandbox-exec</code> 包装</td></tr>
+    <tr><td><b>起点里不留答案</b></td><td>git 历史、备份、旧版本文件</td><td>Cursor 的缓解：删除 <code>.git</code> 重建成单个提交；你的「去掉原始副本」验证</td></tr>
+    <tr><td><b>答案只能从任务要考的能力得到</b></td><td>模板答题、结构对比</td><td>茶壶的三处隐藏个体特征；UE 的做旧 + 背景改动</td></tr>
+    <tr><td><b>对抗式审题</b></td><td>所有没想到的漏洞</td><td>Terminal-Bench 2.0 附录里有专门找漏洞的 exploit agent <span class="tag paper abs">只见目录</span>；你的「不看画面的攻击」探测器</td></tr>
+    <tr><td><b>审计轨迹</b></td><td>判过了但手段不对</td><td>你每次盲做后都审计操作记录；Cursor 用模型审计轨迹</td></tr>
+    <tr><td><b>新漏洞变成永久检查</b></td><td>同一类漏洞反复出现</td><td>你的规则：「发现新的取巧办法，就加一个探测器，永久生效」</td></tr>
+  </tbody>
+</table>
+
+<div class="mine">
+<p>「不看画面的攻击」是你在出题规则里设计的自动关卡，思路值得单独记住：每道题生成后，只拿起始工程（不看正确版本），跑一组探测器（版本、依赖残留、孤儿资产、名字、覆盖、独用、跨组贴图、文件时间、原始字符串……），每个给候选对象打可疑分。<b>只要有一个探测器把任何一处真实破坏排进前 10 名，这道题就作废换种子。</b>这等于把「模型可能会怎么钻」写成了出题流水线上的单元测试。</p>
+</div>
+
+<h2>证明 verifier 是对的：校准与假阳性假阴性检查</h2>
+
+<p>verifier 也是代码，也会错。证明它对，靠的是「准备一批已知对错的提交，看它分得开不分得开」。</p>
+
+<h3>入库前的最小关卡</h3>
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 210" role="img" aria-label="入库关卡">
+  <defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect x="10" y="30" width="150" height="80" rx="5" class="s-box"/><text x="22" y="54" class="t-b">起点 / 什么都不做</text><text x="22" y="78" class="t-s">必须判 0</text><text x="22" y="98" class="t-xs">nop agent</text>
+  <rect x="180" y="30" width="150" height="80" rx="5" class="s-c2"/><text x="192" y="54" class="t-c2">参考解</text><text x="192" y="78" class="t-s">必须判满分，多次一致</text><text x="192" y="98" class="t-xs">oracle agent</text>
+  <rect x="350" y="30" width="150" height="80" rx="5" class="s-c2"/><text x="362" y="54" class="t-c2">可接受的变体</text><text x="362" y="78" class="t-s">必须判过</text><text x="362" y="98" class="t-xs">查假阴性</text>
+  <rect x="520" y="30" width="150" height="80" rx="5" class="s-c4"/><text x="532" y="54" class="t-c4">错误的变体</text><text x="532" y="78" class="t-s">必须判不过</text><text x="532" y="98" class="t-xs">查假阳性</text>
+  <rect x="690" y="30" width="160" height="80" rx="5" class="s-c5"/><text x="702" y="54" class="t-c5">对抗审题</text><text x="702" y="78" class="t-s">专门找漏洞的 agent</text><text x="702" y="98" class="t-xs">和泄题探测器</text>
+  <path d="M160,70 L178,70" class="s-line" marker-end="url(#b2)"/><path d="M330,70 L348,70" class="s-line" marker-end="url(#b2)"/><path d="M500,70 L518,70" class="s-line" marker-end="url(#b2)"/><path d="M670,70 L688,70" class="s-line" marker-end="url(#b2)"/>
+  <text x="430" y="150" class="t-s" text-anchor="middle">任何一步不过：这道题不入库（或换种子重出）</text>
+  <text x="430" y="176" class="t-xs" text-anchor="middle">Harbor 内置 oracle 和 nop 两个 agent，就是为前两步准备的</text>
+</svg>
+</div>
+<figcaption><b>图 B-2</b>　一道题的入库关卡。你的 UE 破坏题叫「三道门」，3D 任务包叫 <code>_controls</code>（<code>alt_*</code> 和 <code>neg_*</code>），是同一个东西。</figcaption>
+</figure>
+
+<h3>错误变体从哪来</h3>
+<p>最大的坑是错误变体靠人想。你在读论文笔记里记下了 GameLogicBench 的做法：<b>每一条题面要求，配一个只违反这一条的错解</b>；只用正确答案验证判分时，666 个变体里有 127 个能混过去。你的第一轮盲测里，预先写的「表面做法」一次都没出现，唯一出现的那种不在清单里。</p>
+<div class="mine">
+<p>这条在你的两套工作里已经落成了规则：</p>
+<ul>
+  <li>UE 破坏题：多于一处破坏时，自动加一个「只修了一处」的偷懒修法；门三要求每个偷懒修法表面过、实际不过。</li>
+  <li>3D 配件补全：错误变体覆盖了偏 2 mm、转 4°、放大 4%、去细节、平滑、凸包、镜像；可接受变体覆盖了减面、拆对象、偏 1 mm。34 个提交复跑，和包内记录逐一一致。</li>
+</ul>
+</div>
+
+<h3>人工审题</h3>
+<p>SWE-bench Verified 的做法是让 3 个工程师独立回答两个问题（题面说清楚了吗？判分公平吗？），各打 0–3 分取最差；最后 1,699 道里筛掉了约 68%。<span class="src"><a href="https://openai.com/index/introducing-swe-bench-verified/">OpenAI</a><span class="tag doc full">官方·读原文</span></span> 这说明一个现实：<b>没审过的题，大概率一半以上有问题</b>。</p>
+
+<h3>难度校准</h3>
+<div class="concept">
+  <div class="term">难度校准<em>difficulty calibration</em></div>
+  <div class="k">解决什么</div><div class="v">让题落在有用的难度区间：评测要拉开模型差距，训练要让模型「偶尔做得到」。</div>
+  <div class="k">定义</div><div class="v">用真实模型多次跑同一道题，按通过率（pass@1，或 N 次里通过几次）给题定难度，而不是靠出题人估。</div>
+  <div class="k">你的例子</div><div class="v">第一轮 11 道自造题做 22 次，18 次全对，中位 4 分钟：题太简单。你的 bench 目标写成「最强一档模型通过率在 50% 左右」。</div>
+</div>
+<p>几条实践：</p>
+<ul>
+  <li><b>人估的难度不准。</b>Terminal-Bench 的论文里，人估难度和模型实测难度只是中等相关（你在 bench-reading 站里做过批注）。</li>
+  <li><b>难度要有可调的旋钮</b>，而不是靠每道题重新想。你的破坏题有四个：原因个数（1/2/3）、伪装（显眼 / 借值 / 默认值）、诱饵数（0/10/30）、暴露情况。这让「出一道更难的题」变成改参数。</li>
+  <li><b>区分「难」和「不可解」</b>：每道题要有可解性证明（参考解，最好还有一个只用公开输入的解，像茶壶题的估计器）。</li>
+  <li><b>训练用的题要按当前模型持续重新校准</b>：模型变强后，原来 50% 的题变成 95%，就没有信号了。</li>
+</ul>
+
+<h3>奖励的形状</h3>
+<p>同一个 verifier 输出，可以变成不同形状的奖励，这对训练影响很大。</p>
+<table>
+  <thead><tr><th>形状</th><th>好处</th><th>坏处</th><th>你的例子</th></tr></thead>
+  <tbody>
+    <tr><td>0/1</td><td>简单，难钻</td><td>难题很少拿到 1，信号稀疏</td><td>人物重建题只能用二值，因为连续分对错误几何不敏感（3k 面的粗模连续分 0.98）</td></tr>
+    <tr><td>检查点比例</td><td>部分完成有部分分</td><td>模型可能只刷容易的检查点</td><td>OSWorld 2.0 平均每题 27 个检查点，同时报全对率和完成比例</td></tr>
+    <tr><td>连续分 + 硬门槛封顶</td><td>不全对就不及格</td><td>封顶后差一点和完全不行落在同一档</td><td>茶壶和配件题：任一项不过封顶 0.70；未封顶均分 0.83–0.93 的提交和明显不行的混在一档</td></tr>
+  </tbody>
+</table>
+
+<h2>合作方流程里，哪些检查点程序能判</h2>
+
+<p>你按合作方自己的十五个环节逐一判断了可验证性，分三档：A 程序能判；B 要参考或几何比对，verifier 要自己写；C 只能靠人。这里把结论压成一张图。</p>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 250" role="img" aria-label="十五个环节的可验证性">
+  <text x="10" y="24" class="t-s">按环节顺序，颜色 = 档位（A 绿 / B 蓝 / C 橙；两色 = 部分可判）</text>
+  <g font-size="12">
+  <rect x="10" y="40" width="104" height="54" rx="4" class="s-c4"/><text x="18" y="62" class="t-b">01 原画</text><text x="18" y="82" class="t-xs">C</text>
+  <rect x="122" y="40" width="104" height="54" rx="4" class="s-c2"/><text x="130" y="62" class="t-b">02 模型</text><text x="130" y="82" class="t-xs">A / B</text>
+  <rect x="234" y="40" width="104" height="54" rx="4" class="s-c2"/><text x="242" y="62" class="t-b">03 材质</text><text x="242" y="82" class="t-xs">A / C</text>
+  <rect x="346" y="40" width="104" height="54" rx="4" class="s-c4"/><text x="354" y="62" class="t-b">04 毛发</text><text x="354" y="82" class="t-xs">C，小部分 A</text>
+  <rect x="458" y="40" width="104" height="54" rx="4" class="s-c2"/><text x="466" y="62" class="t-b">05 简绑</text><text x="466" y="82" class="t-xs">A / B</text>
+  <rect x="570" y="40" width="104" height="54" rx="4" class="s-c3"/><text x="578" y="62" class="t-b">06 终绑</text><text x="578" y="82" class="t-xs">B</text>
+  <rect x="682" y="40" width="168" height="54" rx="4" class="s-c2" style="stroke-width:2.4"/><text x="690" y="62" class="t-b">07 资产组装</text><text x="690" y="82" class="t-xs">A：最干净的规范类</text>
+  <rect x="10" y="104" width="104" height="54" rx="4" class="s-c3"/><text x="18" y="126" class="t-b">08 场景</text><text x="18" y="146" class="t-xs">B / C</text>
+  <rect x="122" y="104" width="104" height="54" rx="4" class="s-c4"/><text x="130" y="126" class="t-b">09 Layout</text><text x="130" y="146" class="t-xs">C，小部分 B</text>
+  <rect x="234" y="104" width="104" height="54" rx="4" class="s-c4"/><text x="242" y="126" class="t-b">10 动画</text><text x="242" y="146" class="t-xs">C</text>
+  <rect x="346" y="104" width="104" height="54" rx="4" class="s-c3"/><text x="354" y="126" class="t-b">11 解算</text><text x="354" y="146" class="t-xs">B</text>
+  <rect x="458" y="104" width="104" height="54" rx="4" class="s-c4"/><text x="466" y="126" class="t-b">12 特效</text><text x="466" y="146" class="t-xs">C，小部分 A</text>
+  <rect x="570" y="104" width="168" height="54" rx="4" class="s-hot" style="stroke-width:2.4"/><text x="578" y="126" class="t-hot">13 镜头组装</text><text x="578" y="146" class="t-xs">A / B：最适合出题</text>
+  <rect x="746" y="104" width="104" height="54" rx="4" class="s-c4"/><text x="754" y="126" class="t-b">14 灯光</text><text x="754" y="146" class="t-xs">C，小部分 A</text>
+  <rect x="10" y="168" width="104" height="54" rx="4" class="s-c4"/><text x="18" y="190" class="t-b">15 合成</text><text x="18" y="210" class="t-xs">C，小部分 A</text>
+  </g>
+  <text x="130" y="190" class="t-s">规律：有参考、或缺陷能用几何定义的「修复和对齐」类可判；</text>
+  <text x="130" y="210" class="t-s">从零创作的（原画、表演、灯光气氛）过不过由导演判断。</text>
+</svg>
+</div>
+<figcaption><b>图 B-3</b>　合作方十五个环节的可验证性（你的判断，资料调研加推理，没有在 UE 里实验）。</figcaption>
+</figure>
+
+<p>为什么镜头组装最好，可以对照本章的五种方式看：</p>
+<ul>
+  <li>它的检查点全是空间关系：脚到地面的距离、手到道具的距离、逐帧相交、主体可见比例、资产版本号。这是<b>状态检查 + 几何对照</b>，每一条都算得出来。</li>
+  <li>它有现成的「不改坏别处」约束：动画行业常见的规矩是相机在 Layout 阶段锁定、之后不改。这条可以直接写进 verifier（相机没动过），就像 mut 题的「灯没动」。</li>
+  <li>它在流程里做两次（动画后、解算特效后），同一个镜头天然有两个起点。</li>
+</ul>
+<p>反过来，灯光的「同一场戏光比和色温统一」能算（A），但「气氛对不对」不能。这一类如果硬要出题，只能走第⑤类，代价和风险都高一档。</p>
+
+<div class="note warn">你在文档里点出的两处要小心，放在这里再强调一次：灰模视频和 UE 画面的材质光照完全不同，不能直接比像素，要比主体轮廓和可见比例；「像参考」不等于「好」，verifier 只能保证遮挡处理掉了、别的镜头没坏，不能保证改法在美术上最好。</div>
+
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>一道 UE 题的判分是「目标物体用的材质名和正确版本一致」。说出一个假阳性和一个假阴性的具体场景。
+    <details><summary>看答案</summary><div>假阴性：agent 换回一个参数完全相同、名字不同的复制品（mut-p13 真实发生过）。假阳性：agent 把材质名改对了，但在别处又改坏了东西，或者材质名对但材质实例的参数被改过（只比名字看不出）。</div></details></li>
+  <li>为什么茶壶题要藏三处「个体特征」？如果去掉它们，会出现什么样的取巧解？
+    <details><summary>看答案</summary><div>防模板答题：没有个体特征时，一个「标准铁壶」模型（下载或手搭）在大形上就能接近满分，不需要真的从照片重建。对照组 <code>neg_base_without_edits</code> 就是这种解：大形对、缺三处特征，被判 0.70 不过。</div></details></li>
+  <li>你要验收一个外部团队交来的 50 道新题。只允许你要求他们多交一样东西来证明 verifier 可靠，你要什么？
+    <details><summary>看答案</summary><div>每道题的对照组：参考解（判满分）、什么都不做（判 0）、以及按题面要求逐条生成的错误变体（每个都判不过），加上若干可接受的替代解（都判过），并附在你这边可复跑的命令。这一样东西同时覆盖可解性、假阳性和假阴性。</div></details></li>
+  <li>训练时你发现某题的平均奖励在 200 步内从 0.2 涨到 0.95，但人工抽查做法明显不对。按本章的防线清单，你会先查哪三处？
+    <details><summary>看答案</summary><div>（1）判分是否和 agent 在同一环境、能否被 agent 影响（进程、文件、退出码）；（2）起点或观测里是否泄露了答案（历史版本、隐藏文件、网络）；（3）判分是否只查了一部分要求（缺「没改坏别处」或缺某个维度）。然后把发现的手法写成永久检查。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

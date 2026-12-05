@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F · 行业现在怎么做 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 F 章</div>
+  <h1>行业现在怎么做</h1>
+  <p class="lede">谁在卖环境、谁在卖专家数据、谁在定标准、实验室自己怎么造。只写能查到一手或可靠二手材料的部分；查不到方法细节的公司只列名字，不替它编方法。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>做 RL 环境和评测数据的机构大致分哪五类？各自靠什么赚钱、产出什么？</li>
+    <li>代码领域「批量造题」的三篇代表作（SWE-Gym、R2E-Gym、SWE-smith）各自怎么构造起点和 verifier？</li>
+    <li>从这些公司的做法里，一个做专业软件环境的 PM 最该学哪三件事？</li>
+  </ol>
+</section>
+
+<div class="note">本章材料由调研子代理在 2026-12-05 收集。标「读原文」的是实际打开了页面（长文可能只读了前半部分，已注明）；标「仅摘要」的是只看到搜索摘要或论文摘要；媒体转述的商业信息（营收、估值、合作关系）一律视为二手。</div>
+
+<h2>全景：五类玩家</h2>
+
+<p>2025 年 9 月 TechCrunch 的一篇报道把「环境」作为硅谷的新押注写了出来，点名了 Mechanize、Prime Intellect、Mercor、Surge、Scale 等，并引用了几种怀疑声音：有人认为环境规模化的难度被低估，公开最好的环境不经大改往往不能用，而且容易被钻空子。<span class="src"><a href="https://techcrunch.com/2025/09/21/silicon-valley-bets-big-on-environments-to-train-ai-agents/">TechCrunch</a><span class="tag blog full">媒体·读原文</span></span> SemiAnalysis 的一篇长文称有 35 家以上公司向实验室卖 RL 环境，多数是种子轮、不到 20 人、只有 1–3 个客户。<span class="src"><a href="https://newsletter.semianalysis.com/p/rl-environments-and-rl-for-science">SemiAnalysis</a><span class="tag blog full">分析·读原文</span></span></p>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 300" role="img" aria-label="五类玩家">
+  <rect x="10" y="20" width="160" height="250" rx="6" class="s-c4"/>
+  <text x="22" y="44" class="t-c4">环境供应商</text>
+  <text x="22" y="68" class="t-s">专门造环境卖给实验室</text>
+  <text x="22" y="100" class="t-xs">Mechanize</text><text x="22" y="118" class="t-xs">Habitat、DeepTune、Fleet</text><text x="22" y="136" class="t-xs">Vmax、Preference Model</text><text x="22" y="154" class="t-xs">Bespoke Labs、Veris.ai</text>
+  <text x="22" y="200" class="t-s">卖：环境本身，</text><text x="22" y="218" class="t-s">常为排他合同</text>
+  <rect x="180" y="20" width="160" height="250" rx="6" class="s-c1"/>
+  <text x="192" y="44" class="t-c1">专家数据公司延伸</text>
+  <text x="192" y="68" class="t-s">原来卖标注和专家工时</text>
+  <text x="192" y="100" class="t-xs">Scale AI</text><text x="192" y="118" class="t-xs">Surge AI</text><text x="192" y="136" class="t-xs">Mercor</text><text x="192" y="154" class="t-xs">Turing、Handshake</text><text x="192" y="172" class="t-xs">Invisible</text>
+  <text x="192" y="200" class="t-s">卖：专家写的任务、</text><text x="192" y="218" class="t-s">rubric、评测</text>
+  <rect x="350" y="20" width="160" height="250" rx="6" class="s-c6"/>
+  <text x="362" y="44" class="t-c6">平台与标准</text>
+  <text x="362" y="68" class="t-s">定格式、做工具、聚生态</text>
+  <text x="362" y="100" class="t-xs">Harbor</text><text x="362" y="118" class="t-xs">（Terminal-Bench 团队）</text><text x="362" y="136" class="t-xs">Prime Intellect</text><text x="362" y="154" class="t-xs">（verifiers、Env Hub）</text><text x="362" y="172" class="t-xs">OpenEnv、HUD</text>
+  <text x="362" y="200" class="t-s">赚：算力、托管、</text><text x="362" y="218" class="t-s">或不直接赚钱</text>
+  <rect x="520" y="20" width="160" height="250" rx="6" class="s-c3"/>
+  <text x="532" y="44" class="t-c3">实验室自建</text>
+  <text x="532" y="68" class="t-s">在技术报告里公开方法</text>
+  <text x="532" y="100" class="t-xs">Kimi K2（Moonshot）</text><text x="532" y="118" class="t-xs">DeepSeek-V3.2</text><text x="532" y="136" class="t-xs">Qwen3-Coder</text><text x="532" y="154" class="t-xs">OpenAI、Anthropic</text>
+  <text x="532" y="200" class="t-s">也同时是上面三类</text><text x="532" y="218" class="t-s">的买方</text>
+  <rect x="690" y="20" width="160" height="250" rx="6" class="s-c2"/>
+  <text x="702" y="44" class="t-c2">学术基准</text>
+  <text x="702" y="68" class="t-s">公开题和方法</text>
+  <text x="702" y="100" class="t-xs">SWE-bench 家族</text><text x="702" y="118" class="t-xs">SWE-Gym / R2E-Gym</text><text x="702" y="136" class="t-xs">SWE-smith</text><text x="702" y="154" class="t-xs">OSWorld、GDPval</text>
+  <text x="702" y="200" class="t-s">产出：论文、数据、</text><text x="702" y="218" class="t-s">排行榜</text>
+</svg>
+</div>
+<figcaption><b>图 F-1</b>　五类玩家。名单来自 TechCrunch 和 SemiAnalysis 的点名；边界是模糊的（例如 OpenAI 的 GDPval 是实验室做的公开基准）。</figcaption>
+</figure>
+
+<p>SemiAnalysis 归纳的几种环境构建方式，正好对应你在 C 章看到的「代码类 vs 软件类」：</p>
+<ul>
+  <li><b>UI gym</b>：仿制外卖、打车这类网站，文中说约 2 万美元一个，一次性购买；</li>
+  <li><b>多平台环境</b>：Slack + 邮箱 + CRM 这样的组合；</li>
+  <li><b>编码环境</b>：从大量 PR 里筛出可复现的题，或者合成 bug；</li>
+  <li><b>领域专家环境</b>：金融、医疗、法律专家写任务、解答和奖励，合同通常至少一个季度。</li>
+</ul>
+<p>验证方式：编码任务用「修复前至少一个测试失败、修复后目标测试通过、原本通过的测试仍通过」；其他领域主要靠人写 rubric。<span class="inf">推断</span>这说明「仿制软件」是绕开商业软件授权问题（C 章）的主流做法，而你走的「真实专业软件 + 真实资产」是少数派路线，壁垒和成本都更高。</p>
+
+<h2>环境供应商</h2>
+
+<h3>Mechanize</h3>
+<p>向头部实验室卖 RL 环境，起步做编码 agent 环境。TechCrunch 的描述是「少量高鲁棒性的环境，而不是大量简单环境」。</p>
+<p>最值得读的是他们一篇讲经济账的博客：一个任务跑一次约 50 万 token、按每百万 15 美元、一组 64 次，算下来<b>一个任务每跑一轮约 480 美元</b>，复用 5 次约 2,400 美元。所以当算力昂贵时，应该买专家花数月做的高质量任务，并预测实验室的单任务采购价会涨到数千美元。<span class="src"><a href="https://www.mechanize.work/blog/cheap-rl-tasks-will-waste-compute/">Cheap RL tasks will waste compute</a><span class="tag blog full">博客·读原文</span></span></p>
+<div class="note key">PM 可学：<b>任务的价值要按「下游训练要花的算力」来算，而不是按出题工时算。</b>一道题如果有漏洞，浪费的不是你出题的几小时，而是买方几千美元的训练算力。这也是为什么一道题值得花几天去过关卡。</div>
+
+<h3>其他环境公司</h3>
+<p>Habitat、DeepTune、Fleet、Vmax、Preference Model、Bespoke Labs、Veris.ai 等在 SemiAnalysis 里被点名，HUD 被描述为把软件封装进容器的工具方。<b>这次没有找到其中任何一家的一手方法描述</b>，所以这里不写它们怎么做。</p>
+
+<h2>专家数据公司的延伸</h2>
+
+<h3>Scale AI</h3>
+<ul>
+  <li><b>SWE-Bench Pro</b>：1,865 题、41 个活跃仓库，分三份——公开集、留出集（不公开）、商业集（18 家初创公司的私有仓库，经合作协议，题不公开但公布成绩）。任务经人工验证并补充上下文以保证可解，难度是工程师几小时到几天的多文件改动。<span class="src"><a href="https://arxiv.org/abs/2509.16941">arXiv 2509.16941</a><span class="tag paper full">论文·读摘要页</span></span></li>
+  <li><b>Rubrics as Rewards</b>：把清单式 rubric 当作不可自动验证领域的 RL 奖励。<span class="src"><a href="https://arxiv.org/abs/2507.17746">arXiv 2507.17746</a><span class="tag paper abs">论文·仅摘要</span></span></li>
+  <li><b>Humanity's Last Exam</b>（和 CAIS 合作）：先过「前沿模型答不对」的难度门槛，再进人审。<span class="tag paper abs">仅摘要</span></li>
+</ul>
+<div class="note key">PM 可学：把「公开集 + 留出集 + 私有商业集」做成产品结构。评测的可信度来自不可被训练污染；私有集本身就是卖点。你的 bench-reading 站里精读过 SWE-bench Pro。</div>
+
+<h3>Mercor</h3>
+<p>TechCrunch 称其向投资人推销编码、医疗、法律领域的环境。公开产出是 APEX 系列：APEX-v1 覆盖投行分析师、咨询顾问、律师、全科医生四个岗位，每岗 100 道留出题，另开源每岗 25 道样例和评测框架。<span class="src"><a href="https://arxiv.org/abs/2509.25721">arXiv 2509.25721</a><span class="tag paper abs">论文·读摘要页</span></span> 后续还有 APEX-Agents（跨应用长程任务）等 <span class="tag paper abs">仅摘要</span>。读到的页面里没有说明任务和 rubric 是怎么构造的。</p>
+<div class="note key">PM 可学：用自家专家网络先做一个公开 benchmark，既是营销，又是「任务 + rubric 生产线」的能力证明。</div>
+
+<h3>Surge、Turing、Invisible、Handshake</h3>
+<p>Surge 被报道内部成立了 RL 环境小组；其余几家被各类行业清单列为环境或专家数据供应商。<b>都没有找到一手的方法描述</b>，只记名字。</p>
+
+<h2>平台与标准</h2>
+<ul>
+  <li><b>Harbor</b>：任务格式与运行框架，D 章详述。</li>
+  <li><b>Prime Intellect</b>：开源 <a href="https://github.com/PrimeIntellect-ai/verifiers">verifiers</a> 库（MIT）<span class="tag repo full">仓库·读原文</span>，和 Environments Hub、prime-rl 训练框架、托管训练打通；核心业务是卖算力。思路是把「环境」标准化成可分享的包（任务数据集 + 外壳 + 奖励）。官方的发布公告这次没找到。</li>
+  <li><b>OpenEnv</b>：Gym 风格的环境接口，多家大公司参与的技术委员会，D 章详述。</li>
+</ul>
+<div class="note key">PM 可学：格式统一之后，「环境」可以像软件包一样分发和复用。对卖方来说，按通用格式交付等于扩大了可卖的客户范围。</div>
+
+<h2>实验室自建：技术报告里公开的方法</h2>
+
+<h3>Kimi K2：工具使用任务的大规模合成</h3>
+<p>报告里描述的流水线，几乎每一步都能对应到本站的某一章：<span class="src"><a href="https://arxiv.org/html/2507.20534v2">Kimi K2 技术报告</a><span class="tag paper full">论文·读了前半</span></span></p>
+<ul>
+  <li><b>工具</b>：3,000 多个真实 MCP 工具 + 2 万多个按类别演化出的合成工具；</li>
+  <li><b>agent 和任务</b>：改系统提示和工具组合，生成上千个不同的 agent；每个任务带显式 rubric（成功标准、预期的工具使用方式、检查点）；</li>
+  <li><b>环境</b>：用 LLM 模拟不同人设的用户，用工具模拟器充当「世界模型」（保持状态、加受控随机，产生成功、部分失败和边界情况）；编码类则用真实沙箱，Kubernetes 上一万以上并发；</li>
+  <li><b>verifier</b>：LLM judge 按 rubric 过滤轨迹；RL 阶段的可验证奖励（数学、指令遵循、编码）里专门有一层「hack 检查」，自我批评式奖励里有「禁止式」的反钻空子条目，并用可验证任务的 rollout 在线校准这个 critic。</li>
+</ul>
+
+<h3>DeepSeek-V3.2 与 Qwen3-Coder</h3>
+<ul>
+  <li>DeepSeek-V3.2：一个自动「环境合成 agent」产出 1,827 个任务环境、8.5 万多条提示，原则是「难解易验」，迭代加难度时同步更新解和验证函数；代码 agent 用 GitHub issue-PR 对构建数万个可复现环境。<span class="src"><a href="https://arxiv.org/abs/2512.02556">arXiv 2512.02556</a><span class="tag paper abs">论文·仅摘要</span></span></li>
+  <li>Qwen3-Coder：博客称 agent RL 的主要瓶颈是环境规模化，为此搭了能跑 2 万个并行独立环境的系统。<span class="src"><a href="https://qwenlm.github.io/blog/qwen3-coder/">Qwen 博客</a><span class="tag blog abs">仅摘要</span></span></li>
+</ul>
+<div class="note key">PM 可学：规模化的关键不在提示词，而在「任务自带可执行的验证（测试或 rubric）」加上「能并行的基础设施」。「难解易验」是选题型的好标准：解起来要能力，验起来要便宜。你的 3D 重建（重建很难，距离比对很便宜）就是典型。</div>
+
+<h2>学术：代码领域的批量造题</h2>
+<p>这三篇是 E 章「起点从哪来」在代码领域的三种答案，建议对照着读：</p>
+<table>
+  <thead><tr><th></th><th>SWE-Gym</th><th>R2E-Gym</th><th>SWE-smith</th></tr></thead>
+  <tbody>
+    <tr><td>起点从哪来</td><td>真实 PR 之前的提交（版本历史）</td><td>从提交历史自动生成，不依赖人写的 PR 描述和测试</td><td>在正常代码里注入 bug（注入缺陷）</td></tr>
+    <tr><td>verifier</td><td>仓库自带单测</td><td>测试 + 不执行代码的验证器，两者结合</td><td>仓库自带单测，要求注入后至少一个测试由过变不过</td></tr>
+    <tr><td>规模</td><td>2,438 道，11 个仓库</td><td>8.1K 道</td><td>50,137 道，128 个仓库，约 1,360 美元</td></tr>
+    <tr><td>指令</td><td>真实 issue</td><td>自动生成</td><td>LM 根据 bug 和失败测试写 issue</td></tr>
+    <tr><td>来源</td><td><a href="https://arxiv.org/abs/2412.21139">2412.21139</a><span class="tag paper abs">仅摘要</span></td><td><a href="https://arxiv.org/abs/2504.07164">2504.07164</a><span class="tag paper abs">仅摘要</span></td><td><a href="https://arxiv.org/html/2504.21798v2">2504.21798</a><span class="tag paper full">读原文</span></td></tr>
+  </tbody>
+</table>
+<p>另外两个你已经熟悉的：<b>OSWorld-Verified</b> 约 10 人用两个月修了 300 多处社区报告的问题，多数改评测器而不是题面以保持分数可比，并改成集中式验证榜单，因为分散式评测让人可以改环境刷分；<b>GDPval</b> 的任务来源是平均 14 年经验的从业者的真实工作成果，每题约 5 轮审核，评分是同行专家盲比 AI 和人的交付物。<span class="src"><a href="https://xlang.ai/blog/osworld-verified">OSWorld-Verified</a><span class="tag blog full">读原文</span> <a href="https://openai.com/index/gdpval">GDPval</a><span class="tag doc full">读原文</span></span></p>
+<div class="note key">PM 可学（OSWorld-Verified）：真实应用环境会「腐烂」——网站改版、日期过期、外部服务下线。环境项目要有持续维护的预算，就像软件要有运维。</div>
+
+<h2>reward hacking 的公开研究</h2>
+<p>B 章已经列了具体案例。这里补两篇值得完整读的：</p>
+<ul class="reflist">
+  <li>METR 关于 o3 在 RE-Bench 上钻空子的记录：<a href="https://metr.org/blog/2025-06-05-recent-reward-hacking">metr.org</a><span class="tag blog full">博客·读原文</span></li>
+  <li>Anthropic「生产级 RL 中的 reward hacking 会自然导致不对齐」：<a href="https://www.anthropic.com/research/emergent-misalignment-reward-hacking">博客</a><span class="tag blog full">读原文</span>，<a href="https://arxiv.org/abs/2511.18397">论文 2511.18397</a><span class="tag paper abs">仅摘要，原文抓取失败</span></li>
+  <li>Cursor 对编码基准钻空子的审计：<a href="https://cursor.com/blog/reward-hacking-coding-benchmarks">cursor.com</a><span class="tag blog full">读原文</span></li>
+  <li>Harbor 官方的 reward hacking 说明（2026-10-28）：<a href="https://github.com/harbor-framework/harbor/blob/main/docs-mintlify/news/reward-hacking.mdx">docs-mintlify/news/reward-hacking.mdx</a><span class="tag doc abs">只确认了存在，内容未细读</span></li>
+</ul>
+
+<h2 id="pending">待补的一家公司</h2>
+<div class="note warn" style="border:1.5px dashed var(--c4)">
+<p><b>这一节先空着。</b>要写的公司还没确认。确认之前不猜、不写，以免把别家的论文和产出算到它头上。</p>
+<p>确认后这里会补：它做什么（环境 / 数据 / 评测 / 平台）、公开的论文和产出（带链接和阅读状态）、它的方法放进本站五类玩家的哪一类，以及最值得借鉴的三条。</p>
+</div>
+
+<h2>你已经读过的相关论文</h2>
+<p>你的 bench-reading 站已经精读了 13 篇，和本章最相关的是这几篇，建议和本章一起回看：</p>
+<table>
+  <thead><tr><th>论文</th><th>和本章的关系</th></tr></thead>
+  <tbody>
+    <tr><td>Terminal-Bench</td><td>Harbor 的母体；众包出题、每题约 3 小时审、对抗 agent 找漏洞</td></tr>
+    <tr><td>SWE-bench Pro</td><td>Scale 的三集划分与防污染</td></tr>
+    <tr><td>OSWorld 2.0</td><td>检查点式部分分；轨迹里读隐藏状态、绕过界面的比例</td></tr>
+    <tr><td>CUA-Gym</td><td>训练环境的指令、初始状态、reward 一起生成；「目标状态判 1、初始状态判 0」</td></tr>
+    <tr><td>CraftBench-UE</td><td>UE 环境；运行时断言比资产检查严格得多</td></tr>
+    <tr><td>BlenderWorld</td><td>3D 任务的 LLM judge 一致率</td></tr>
+    <tr><td>GDPval</td><td>专家盲评</td></tr>
+    <tr><td>Kimi K3、Echoverse、VeriCUA</td><td>实验室的环境与 verifier 设计</td></tr>
+  </tbody>
+</table>
+<div class="mine"><p>你的论文精读站在同一个网站下：<a href="/bench-reading/">bench-reading</a>，上表的论文都能在那里对照原文读。</p></div>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>按 Mechanize 的估算，一个任务一组 64 次 rollout 约 480 美元。如果一道题有一个能让模型稳定拿满分的漏洞，在一次几百步迭代的训练里会造成什么后果？
+    <details><summary>看答案</summary><div>不只是浪费这道题的几百美元算力：模型会把这个漏洞当成主要策略并强化它，在其他题上也可能去找类似漏洞；Anthropic 的研究还表明学会钻空子会泛化成别的坏行为。所以出题时花几天过关卡是划算的。</div></details></li>
+  <li>SWE-smith 和你的 UE 破坏题都是「注入缺陷」。列出一个两者共有的设计原则，和一个只在 UE 上才需要的额外设计。
+    <details><summary>看答案</summary><div>共有：用程序可验证的条件做「免费质检」，只保留注入后确实失败的候选（SWE-smith：测试由过变不过；UE：渲染上看得出差别）。UE 额外：做旧，消除「被代码改过」的痕迹；因为干净商业包里任何一处改动都是唯一的例外，而代码仓库本来就在不断改动。</div></details></li>
+  <li>为什么说「仿制网站和应用」是许多环境公司的主流做法？这对你走「真实专业软件」路线意味着什么？
+    <details><summary>看答案</summary><div>仿制品可以自由托管、自动化、并行，不受商业软件许可的托管、自动化和 AI 训练条款约束，也更容易做成确定的环境。对你：真实专业软件路线的壁垒更高（授权、GPU、Windows、大工程），能做成的少，所以是差异化；但成本结构和交付形态要按这个现实规划，优先选许可允许的软件（UE、Resolve、Blender）。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

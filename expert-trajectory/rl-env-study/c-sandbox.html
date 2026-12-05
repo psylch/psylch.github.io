@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · 环境与沙箱 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 C 章</div>
+  <h1>环境与沙箱</h1>
+  <p class="lede">题出得再好，环境跑不起来、跑不稳、跑不快，就既做不了评测也做不了训练。这一章把你在两台测试机上踩过的坑，放进业界的框架里。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>镜像、容器、虚拟机、快照分别是什么？「重置一个环境」有哪几种做法，各自多快多贵？</li>
+    <li>为什么代码类环境（Terminal-Bench、SWE-bench）能做到上万个并行，而带 GUI 和 GPU 的环境（UE、Maya、OSWorld）难得多？</li>
+    <li>在 UE 这样的环境里，「确定性」会在哪几个地方被破坏？各用什么办法应对？</li>
+  </ol>
+</section>
+
+<h2>沙箱解决什么问题</h2>
+
+<div class="concept">
+  <div class="term">沙箱<em>sandbox · execution environment</em></div>
+  <div class="k">解决什么</div><div class="v">四件事：agent 搞坏的东西不会影响别处（隔离）；每次都从同一个起点开始（重置）；同一份提交判两次结果一样（确定性）；能同时开很多份（并行）。</div>
+  <div class="k">定义</div><div class="v">一个受控的运行空间，里面装好了任务需要的系统、软件和初始文件；agent 只能通过规定的接口在里面动作；回合结束后它被销毁或回滚。</div>
+  <div class="k">你的例子</div><div class="v">Mac 上的 UE 启动包装：用 macOS 的 <code>sandbox-exec</code> 包住 UE 命令，不能上外网、读不到私人目录、引擎目录只读；同一时间最多两个。</div>
+</div>
+
+<h2>四个基本概念：镜像、容器、虚拟机、快照</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 330" role="img" aria-label="沙箱的分层">
+  <defs><marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect x="20" y="262" width="520" height="44" rx="4" class="s-box2"/><text x="34" y="289" class="t-b">硬件</text><text x="110" y="289" class="t-s">CPU / 内存 / 磁盘 / GPU；物理机或云主机</text>
+  <rect x="20" y="206" width="520" height="44" rx="4" class="s-c3"/><text x="34" y="233" class="t-c3">隔离层</text><text x="110" y="233" class="t-s">容器（共用宿主内核，秒级） 或 虚拟机（自带内核，分钟级）</text>
+  <rect x="20" y="150" width="520" height="44" rx="4" class="s-c6"/><text x="34" y="177" class="t-c6">镜像</text><text x="110" y="177" class="t-s">系统 + 软件 + 依赖，版本钉死（Dockerfile / 虚拟机磁盘 / 装好的引擎）</text>
+  <rect x="20" y="94" width="520" height="44" rx="4" class="s-c1"/><text x="34" y="121" class="t-c1">起点</text><text x="110" y="121" class="t-s">这道题的初始文件、工程、数据（任务里的 setup 步骤）</text>
+  <rect x="20" y="38" width="520" height="44" rx="4" class="s-hot"/><text x="34" y="65" class="t-hot">接口</text><text x="110" y="65" class="t-s">agent 能用的：shell、文件、截图 + 键鼠、编辑器脚本、MCP 工具</text>
+  <text x="580" y="60" class="t-b">各层按多久变一次：</text>
+  <text x="580" y="86" class="t-s">接口　每道题可以不同</text>
+  <text x="580" y="112" class="t-s">起点　每道题不同</text>
+  <text x="580" y="138" class="t-s">镜像　一批题共用，偶尔升级</text>
+  <text x="580" y="164" class="t-s">隔离层　基础设施选型，很少换</text>
+  <text x="580" y="200" class="t-b">重置时从哪一层重来：</text>
+  <text x="580" y="226" class="t-s">只重放起点（快，但要保证镜像没被改）</text>
+  <text x="580" y="252" class="t-s">从快照恢复（中，状态完整）</text>
+  <text x="580" y="278" class="t-s">从镜像新开（慢一点，最干净）</text>
+</svg>
+</div>
+<figcaption><b>图 C-1</b>　沙箱的五层。出题的人主要动上面两层，基础设施的人管下面三层。你那次引擎目录被改，就是「上层的操作写穿到了本该只读的镜像层」。</figcaption>
+</figure>
+
+<table>
+  <thead><tr><th>概念</th><th>一句话</th><th>在你的工作里</th></tr></thead>
+  <tbody>
+    <tr><td><b>镜像</b> image</td><td>一份「装好了一切」的只读模板，所有实例从它复制出来。</td><td>3D 任务的 <code>environment/Dockerfile</code>：Python 3.12 基础镜像按哈希钉死，Blender 5.2.2 按校验和下载，最后跑一次自检确认版本。</td></tr>
+    <tr><td><b>容器</b> container</td><td>和宿主共用操作系统内核的隔离进程。开得快（秒级），开得多，但跑不了别的操作系统，GPU 和图形界面要额外配置。</td><td>Harbor 默认后端是本地 Docker；你测过的 Daytona 创建沙箱约 1 秒、重置约 3 秒。</td></tr>
+    <tr><td><b>虚拟机</b> VM</td><td>自带一整个操作系统。能跑 Windows、完整桌面，隔离更彻底；但启动慢、占资源多。</td><td>OSWorld 用 Ubuntu 虚拟机磁盘，在 Docker 里套 QEMU/KVM 跑；你的调研里，自己跑 Windows 镜像每个实例约 8 核、快照约 30 GB、没有 GPU。</td></tr>
+    <tr><td><b>快照</b> snapshot</td><td>某一时刻的完整状态（磁盘，有时连内存），可以随时回到这一刻。</td><td>Daytona 的 Windows 沙箱不能用 Dockerfile 构建，只能先开一台装好软件再打快照，两周不用就失效。</td></tr>
+  </tbody>
+</table>
+
+
+<h2>重置：每个回合怎么回到起点</h2>
+<p>RL 要求同一道题能被成千上万次地从同一个起点开始。常见四种做法：</p>
+<table>
+  <thead><tr><th>做法</th><th>怎么做</th><th>快慢</th><th>风险</th></tr></thead>
+  <tbody>
+    <tr><td>从镜像新开</td><td>每回合新开一个容器，跑一遍 setup</td><td>容器秒级；setup 看任务</td><td>setup 本身要确定（不能下载会变的东西）</td></tr>
+    <tr><td>快照恢复</td><td>回到装好起点后的快照</td><td>虚拟机几十秒到分钟</td><td>快照大、存储贵；过期</td></tr>
+    <tr><td>写时复制</td><td>大的只读底座共用，每个回合只存自己改过的部分</td><td>最快、最省</td><td>要保证底座真的只读</td></tr>
+    <tr><td>重放起点脚本</td><td>拿一份「正确工程」，按脚本把破坏写进去</td><td>取决于脚本，UE 里几分钟</td><td>每次重放必须产出逐字节一样的起点</td></tr>
+  </tbody>
+</table>
+
+<div class="mine">
+<p>你的 UE 破坏题用的是第四种：<code>task.json</code> 里 <code>golden</code> 指向做旧后的正确工程，<code>start_steps</code> 依次跑 <code>mut_apply.py</code>（把破坏写进去）和 <code>mut_resave.py</code>（全工程重存）。门里还有一条要求：「打开存盘不改」和起点的判分结果一致，就是在验证重放出来的起点是稳定的。</p>
+<p>你在轨迹保留方案里观察到的事实，对选重置方式很关键：一个真实 27.5 GB 的 UE 工程里，贴图约占 95%，关卡、序列和材质加起来不到 100 MB。也就是说，<b>大的东西几乎从不被改</b>，非常适合做共用只读底座，每个回合只复制会变的那一小块。业界的 CUA-Sandbox 也是这个思路（你在方案里引过，来源是第三方页面）。</p>
+</div>
+
+<h2>确定性：同一份提交，判两次一样吗</h2>
+<p>判分不确定，等于给奖励加噪声：评测里分数不可复现，训练里同一做法一会儿奖一会儿罚。你遇到过的不确定来源，以及业界的通用做法：</p>
+<table>
+  <thead><tr><th>来源</th><th>你遇到的</th><th>对策</th></tr></thead>
+  <tbody>
+    <tr><td>渲染噪声</td><td>同一 UE 工程渲两次 8–13% 的像素在变（树叶、抗锯齿、全局光照）</td><td>按块比，阈值从多次参考渲染的噪声量出来；被比方也渲两次</td></tr>
+    <tr><td>预热不足</td><td>材质没编译完就截图，误判「破坏看不见」；第一次启动渲出的画面和后面不一样</td><td>每个机位先空跑一遍；参考先空渲一次丢掉</td></tr>
+    <tr><td>缓慢漂移</td><td>不同时段渲染之间有差</td><td>判分时在提交前后各再渲一次参考并入</td></tr>
+    <tr><td>软件版本</td><td>只有被改的文件是 5.8 存的，其余是 5.0/5.2（既是不确定源也是泄题源）</td><td>镜像钉死版本；出题最后统一重存</td></tr>
+    <tr><td>宿主被改</td><td>出题代理跑了不限路径的重存命令，改了约 8,900 个引擎包、删了 1 个文件；之后所有结果作废</td><td>引擎目录只读；重存类命令只许针对工程自己的包</td></tr>
+    <tr><td>外部依赖</td><td>Blender 从官网下载慢或失败</td><td>多源下载，但按校验和验证，「来源与结果无关」</td></tr>
+    <tr><td>线程与资源</td><td>Daytona 沙箱看得到宿主 48 核但只分到 4 核，不设线程数会慢约 60%</td><td>镜像里显式设 <code>OMP_NUM_THREADS</code>（3D 任务的 Dockerfile 就这么做了）</td></tr>
+  </tbody>
+</table>
+
+<h2>代码类环境 vs computer-use 类环境</h2>
+
+<p>这是这一章最重要的对照。两类环境的部件名字一样，但每一个部件的难度差一个量级。</p>
+
+<table>
+  <thead><tr><th></th><th>代码类（Terminal-Bench、SWE-bench）</th><th>computer-use / 专业软件类（OSWorld、你的 UE、Maya）</th></tr></thead>
+  <tbody>
+    <tr><td>隔离层</td><td>Linux 容器就够</td><td>常常需要完整桌面、Windows、虚拟机</td></tr>
+    <tr><td>GPU</td><td>大多不需要</td><td>UE、Resolve、实时渲染必须有</td></tr>
+    <tr><td>镜像大小</td><td>几百 MB 到几 GB</td><td>引擎几十 GB，工程几十 GB</td></tr>
+    <tr><td>开一个实例</td><td>秒级</td><td>分钟级（启动编辑器、编译着色器）</td></tr>
+    <tr><td>动作</td><td>shell 命令，文本进文本出</td><td>截图 + 键鼠，或编辑器脚本、MCP；GUI 动作慢、易受焦点和弹窗影响</td></tr>
+    <tr><td>观测</td><td>命令输出</td><td>截图（大）、界面结构树、日志</td></tr>
+    <tr><td>判分</td><td>跑测试，秒级</td><td>常要渲染或运行，分钟级</td></tr>
+    <tr><td>授权</td><td>开源工具链，几乎无问题</td><td>商业软件许可往往禁止托管、自动化或 AI 训练</td></tr>
+    <tr><td>能并行多少</td><td>上万（Qwen3-Coder 称建了 2 万个并行环境的系统 <span class="tag blog abs">仅摘要</span>）</td><td>受 GPU 机器数和许可数限制，几十到几百</td></tr>
+  </tbody>
+</table>
+
+<div class="note key">对你的启发：业界讲「环境规模化」，多数指的是代码类。专业软件 GUI 环境的规模化本身就是一个壁垒，也就是你的机会所在；但它的成本结构完全不同，不能按代码环境的经验来估。</div>
+
+<h3>GUI 环境的特殊问题</h3>
+<p>这些是你在两台测试机上真实遇到过的，代码类环境里几乎不会出现：</p>
+<ul>
+  <li><b>没有桌面会话。</b>Windows 上只靠 SSH 拿不到桌面，需要通过「交互式登录」的计划任务把程序开到用户会话里。</li>
+  <li><b>键盘注入会把应用卡死。</b>往 Epic Launcher 发 SendKeys 冻住了它的主线程，之后只用鼠标。</li>
+  <li><b>系统服务死锁。</b>Windows 桌面整体卡死，重启 Explorer 没用；查等待链发现卡在 StateRepository 服务上，重启那个服务才恢复。</li>
+  <li><b>测试会污染安装。</b>从构建目录启动的托盘程序会把自己装进系统目录，覆盖了已安装版本且没有备份。</li>
+  <li><b>设备不能共享。</b>一个会话在操作 GUI 时，别的进程截屏、开 UE、判分都会抢焦点或卡在锁屏上，污染录制。所以「同一台 Mac 同一时间只跑一个带界面或渲染的 UE 任务」。</li>
+  <li><b>首次运行的弹窗</b>（许可协议、隐私同意）会挡住自动化，必须在镜像里预先处理好。</li>
+</ul>
+<div class="note infer">这些问题说明：GUI 环境的「镜像」不只是装好软件，还要包括一份已经点掉所有首次弹窗、登录状态正确、服务健康的系统状态，以及一份检查脚本在每次开机后确认这些前提成立。这类工作在代码环境里不存在，规划人力时要单列。</div>
+
+<h3>GPU 和 Windows：托管服务的空白</h3>
+<p>你 11 月的调研结论：<b>同时提供 Windows 和 GPU 的托管沙箱一家都没有</b>。Daytona 有 Windows（较高等级才开放，没有 GPU）、有 GPU（只有 Linux 容器、没有桌面、不能快照）；Modal 有 GPU 没有桌面。Harbor 的文档目前列出支持 GPU 的后端有 daytona、modal、gke、beam、opensandbox、prime、docker，支持 Windows 任务的有 docker、daytona、cua-cloud、use-computer <span class="src"><a href="https://github.com/harbor-framework/harbor">Harbor 文档源文件</a><span class="tag doc full">官方·读原文</span></span>。你 11-19 时记的是「Windows 环境只能跑 nop 和 oracle」，这一点可能已经变了，D 章会再说。</p>
+<p>所以 Windows + GPU 的专业软件环境，现实路径是：自己的机器，或者 AWS / Azure 的 GPU 云主机自己搭。</p>
+
+<h3>授权：常被忽略的硬约束</h3>
+<p>你 11-23 做过一份商业软件在批量沙箱里的授权调研（不是法律意见，标了原文 / 推断）。结论直接决定了「哪些软件能做环境」：</p>
+<table>
+  <thead><tr><th>软件</th><th>能不能批量跑在沙箱里做训练环境</th><th>关键原因</th></tr></thead>
+  <tbody>
+    <tr><td>UE</td><td class="y">可以，第一优先</td><td>2026-10-30 的 EULA 更新删掉了「不得用作 AI 训练输入」的限制；但 Fab / Megascans 里标了 NoAI 的资产不能进训练数据</td></tr>
+    <tr><td>Resolve Studio</td><td class="y">可以，要 GPU</td><td>EULA 明文允许跑在 IaaS 虚拟机上，也允许 SaaS 方式提供</td></tr>
+    <tr><td>AE / Premiere</td><td class="n">按标准条款不行</td><td>禁止把软件和输出用于训练 AI、禁止托管、企业版禁止非人工发起的自动化</td></tr>
+    <tr><td>Maya</td><td class="n">按标准条款基本不行</td><td>可接受使用政策禁止通过训练复制产品功能、禁止自动化采集</td></tr>
+    <tr><td>剪映 / CapCut</td><td class="n">按标准条款不行</td><td>个人非商业许可，禁止自动化程序接入</td></tr>
+  </tbody>
+</table>
+<p>你还记了一条行业观察：没找到任何公开数据集或基准说自己拿到了商业软件厂商的授权；业界要么只用开源软件，要么自己做软件克隆。这也解释了为什么 RL 环境公司大量做「网站和应用的仿制品」（F 章）。</p>
+
+<h2>资源与成本：你测过的数字</h2>
+<table>
+  <thead><tr><th>项目</th><th>数字</th><th>来源</th></tr></thead>
+  <tbody>
+    <tr><td>Daytona Linux，Blender 批处理</td><td>2 路并发 12/12 成功，约 199 条/小时，单条约 $0.0017；GUI 操作 30 步 0 失败</td><td>你的实测</td></tr>
+    <tr><td>Daytona 内存上限</td><td>4 核 8 GiB 时 800 万面成功，1000 万面被杀（退出码 137）</td><td>你的实测</td></tr>
+    <tr><td>Daytona 自动停止</td><td>没有前台调用约 2 分钟就停，要保活</td><td>你的实测</td></tr>
+    <tr><td>Linux 4 核 8G</td><td>满载约 $0.33/小时</td><td>官网定价</td></tr>
+    <tr><td>3D 茶壶任务</td><td>4 核、16 GB、30 GB 存储；agent 限时 2 小时、判分限时 45 分钟、构建限时 40 分钟</td><td><code>task.toml</code></td></tr>
+  </tbody>
+</table>
+<p>用 A 章的那张训练迭代图来算一笔账：一次迭代 1024 个回合，如果每个回合是茶壶题那样的 4 核机器跑 1 小时，就是 4096 核时；按 $0.33 / 4 核时估，一次迭代约 $340 的 CPU 费用，还没算模型推理。<span class="inf">推断</span>这就是为什么训练用的任务要尽量缩短单回合时长、把判分做轻。</p>
+
+<h2>环境要交付给谁、以什么形态</h2>
+<p>同一个环境，给不同的人有不同的交付形态。你做 3D 任务包时已经按 Harbor 格式交付，这是目前最通用的形态：</p>
+<ul>
+  <li><b>任务目录 + Dockerfile</b>：对方自己构建、自己跑。适合代码和无界面的软件（Blender 无头）。你的 3D 包就是这样，要求「Harbor 0.27.0、开启 BuildKit 的 Docker、x86-64」，并注明了人物题的判分在 Apple 芯片的 Rosetta 下跑不了。</li>
+  <li><b>预构建镜像</b>：任务里写 <code>docker_image</code>，对方直接拉。省构建时间，但镜像里的商业软件就是「分发」，要看许可。</li>
+  <li><b>托管环境</b>：环境跑在你这边，对方的 agent 远程连进来。对 GUI + GPU 软件可能是唯一现实的形态，但许可上「把编辑器托管给买方用」大多不在标准许可内。</li>
+</ul>
+
+<div class="note warn">你在 3D 任务包里标过的一条值得变成习惯：<b>同一个角色的两道题不能一个进训练一个进评测</b>（腕表和全身是同一个角色），划分数据时要放在同一侧。环境交付时，要连同「哪些题彼此有信息泄漏」一起交付。</div>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>你要把 mut-p13 改造成能并行 64 份的训练环境。按图 C-1 的分层，哪一层最可能成为瓶颈？给出一个具体的改法。
+    <details><summary>看答案</summary><div>隔离层和硬件（GPU 机器数），其次是起点重放（UE 无头重存全工程要几分钟）。改法举例：把做旧后的正确工程做成只读底座、每个回合只复制会变的关卡和材质文件（写时复制）；判分渲染只渲受影响区域的机位；或者把起点直接做成预先生成好的工程快照而不是每次重放。</div></details></li>
+  <li>「同一工程渲两次 8–13% 像素在变」这个事实，如果没被发现，会导致 verifier 出哪种错？在训练里会产生什么后果？
+    <details><summary>看答案</summary><div>逐像素比会把噪声当差异，产生假阴性（修对了也判不过）。训练里正确做法得不到奖励，甚至奖励随机，模型学不到东西或学会回避。</div></details></li>
+  <li>为什么说 Harbor 默认的 Docker 容器适合 Blender 无头任务，却不能直接装下你的 UE 任务？
+    <details><summary>看答案</summary><div>Blender 可以无界面跑、不需要 GPU 也能完成几何任务、镜像几百 MB、开源许可。UE 任务要 GPU 渲染判分、可能要桌面会话、引擎几十 GB、运行在 macOS 或 Windows 上，而 Linux 容器跑不了这两个系统。</div></details></li>
+  <li>一个买方说「把你们的 Maya 环境打成镜像给我们，我们自己训练」。按本章的授权表，你先要确认什么？
+    <details><summary>看答案</summary><div>Maya 的标准条款禁止通过训练复制产品功能、禁止自动化采集、禁止把功能提供给第三方；镜像里带 Maya 就是分发。要先确认是否拿到 Autodesk 的书面豁免，或者让买方自带许可并自行确认合规。否则换成可行的软件（UE、Resolve、Blender）。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

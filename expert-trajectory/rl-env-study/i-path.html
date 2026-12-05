@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I · 学习路径与术语表 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 I 章</div>
+  <h1>学习路径与术语表</h1>
+  <p class="lede">八周，每周约 6–8 小时。前四周把你已有的东西系统化，后四周进入机器人仿真。每一项标了预计时间和读完应该能回答的问题；动手项尽量用你手上已有的材料。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>接下来八周，每周读什么、动手做什么？</li>
+    <li>哪些动手项可以直接用你手上的 3D 任务包和 UE 破坏题来做？</li>
+    <li>本站出现的术语各是什么意思？</li>
+  </ol>
+</section>
+
+<h2>怎么用这份清单</h2>
+<ul>
+  <li>站内章节是「地图」，外部材料是「原文」。每周先读站内对应章节（约 1 小时），再读外部材料。</li>
+  <li>标「动手」的项最重要。读十篇不如亲手让 oracle 和 nop 跑一遍。</li>
+  <li>每周末用该周的问题自测：答不上来的，回到对应的那一项。</li>
+  <li>本地命令都按你的习惯：Python 用 <code>uv</code>，服务用 <code>portless</code>。</li>
+</ul>
+
+<h2>第一阶段：把已有的东西系统化（第 1–4 周）</h2>
+
+<div class="week">
+<h3>第 1 周 · 部件与 verifier</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 A 章、B 章<div class="q">七个部件各解决什么问题？五种判分方式各自的假阳性和假阴性是什么？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://openai.com/index/introducing-swe-bench-verified/">SWE-bench Verified 介绍</a>（官方博客）<div class="q">为什么原始 SWE-bench 里约 68% 的题被筛掉？审题的两个问题是什么？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div>读 <a href="https://github.com/xlang-ai/OSWorld">OSWorld 仓库</a>里的任务 JSON 示例和评估器代码（<code>evaluation_examples/</code>、<code>desktop_env/evaluators/</code>）<div class="q">OSWorld 的 getter 和 metric 怎么分工？<code>infeasible</code> 题怎么判？</div></div></div>
+<div class="task-row"><div class="t">3 小时</div><div><b>动手</b>：在一台 x86 机器上挑一个带对照组的 Harbor 任务（你做过的 3D 重建任务包就有），把对照组逐个跑一遍，挑 1 个可接受、2 个错误样本，对照判分报告看每一项是怎么过或不过的<div class="q">判分为什么要「有界对齐」？如果去掉对齐上限，哪个错误样本会变成通过？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 2 周 · Harbor 与 ATIF</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 C 章、D 章</div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div>Harbor 文档：<a href="https://docs.harborframework.com/">核心概念、任务结构、verifier、沙箱列表</a>（官方文档）<div class="q">separate verifier 是怎么配的？reward.txt 和 reward.json 有什么区别？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md">ATIF RFC</a>（官方规范）<div class="q">哪些字段是给 RL 用的？<code>is_copied_context</code> 为什么要在做 SFT 时过滤？</div></div></div>
+<div class="task-row"><div class="t">3 小时</div><div><b>动手</b>：<code>uv tool install harbor</code>；用 <code>oracle</code> 和 <code>nop</code> 两个 agent 各跑一次官方 hello-world 和你的茶壶任务；打开 trial 目录看 <code>agent/trajectory.json</code> 和 <code>/logs/verifier/</code> 的产出；试一次 <code>harbor traces export</code><div class="q">一次 trial 在磁盘上留下了哪些文件？nop 在茶壶题上得几分，为什么？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 3 周 · 从成品到起点、从轨迹到题型</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 E 章</div></div>
+<div class="task-row"><div class="t">2 小时</div><div><a href="https://arxiv.org/html/2504.21798v2">SWE-smith</a>（论文，重点读方法和成本两节）<div class="q">四种造 bug 策略各自的保留率是多少？为什么 issue 文本可以由模型后补？</div></div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div><a href="https://arxiv.org/html/2507.20534v2">Kimi K2 技术报告</a>的 agentic 数据合成和 RL 奖励两节（论文）<div class="q">工具模拟器为什么要「加受控随机」？反钻空子的 rubric 怎么和可验证奖励互相校准？</div></div></div>
+<div class="task-row"><div class="t">2.5 小时</div><div><b>动手</b>：给 UE 破坏题写一个新的泄题探测器（例如「材质实例的参数和同母材质的其他实例比是离群值」），在出题流水线的测试工程上跑，看它会不会把一道已有破坏题的几处破坏排进前 10<div class="q">你的探测器如果命中了，做旧步骤应该加什么背景改动来让它失效？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 4 周 · 行业与 PM</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 F 章、H 章</div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://www.mechanize.work/blog/cheap-rl-tasks-will-waste-compute/">Mechanize：便宜的 RL 任务浪费算力</a>（博客）<div class="q">他们是怎么算出「一个任务一轮约 480 美元」的？这个算法对你的定价有什么启发？</div></div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div><a href="https://metr.org/blog/2025-06-05-recent-reward-hacking">METR 的 reward hacking 记录</a>、<a href="https://cursor.com/blog/reward-hacking-coding-benchmarks">Cursor 的审计</a>、<a href="https://www.anthropic.com/research/emergent-misalignment-reward-hacking">Anthropic 的研究博客</a>（三篇博客）<div class="q">三篇里的钻空子手法，各自对应 A 章七个部件里的哪一个？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://xlang.ai/blog/osworld-verified">OSWorld-Verified</a>（博客）<div class="q">为什么多数修复改的是评测器而不是题面？集中式验证解决了什么？</div></div></div>
+<div class="task-row"><div class="t">2 小时</div><div><b>动手</b>：用 H 章的验收清单，给你的 3D 任务包写一页「买方验收报告」，逐项填「已证明 / 未证明 / 证据在哪」<div class="q">这个包在训练用途上，哪一项验收还没有证据？</div></div></div>
+</div>
+
+<h2>第二阶段：进入机器人仿真（第 5–8 周）</h2>
+
+<div class="week">
+<h3>第 5 周 · 仿真器与成功判定</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 G 章前三节</div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div><a href="https://github.com/haosulab/ManiSkill/blob/main/mani_skill/envs/tasks/tabletop/pick_cube.py">ManiSkill PickCube 源码</a>（仓库，读 <code>evaluate</code> 和 <code>compute_dense_reward</code>）<div class="q">成功判定和稠密奖励为什么是两个函数？稠密奖励可能被怎样钻空子？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://github.com/Lifelong-Robot-Learning/LIBERO">LIBERO</a> 的一个 BDDL 文件和谓词实现（仓库）<div class="q">BDDL 的 <code>:init</code> 和 <code>:goal</code> 怎么对应你的「起点」和「判分」？</div></div></div>
+<div class="task-row"><div class="t">3 小时</div><div><b>动手</b>：按 <a href="https://github.com/google-deepmind/mujoco_playground">MuJoCo Playground</a> 的入门 notebook 跑通一个操作任务（在有 NVIDIA GPU 的机器上用 MuJoCo Warp；没有就用 CPU 版 MuJoCo 跑单环境）；改一次成功判定的阈值，看成功率怎么变<div class="q">阈值放宽一倍，成功率变化有多大？这说明 verifier 的哪个参数最敏感？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 6 周 · sim-to-real 与真机评测</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 G 章 sim-to-real 一节</div></div>
+<div class="task-row"><div class="t">2 小时</div><div><a href="https://arxiv.org/abs/2405.05941">SIMPLER</a>（论文）<div class="q">「视觉匹配」和「变体聚合」两种做法各是什么？为什么用相关系数而不是绝对成功率证明有效？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://arxiv.org/abs/1703.06907">域随机化</a>（论文，读引言和方法）<div class="q">随机化哪些参数？随机化太宽会有什么代价？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://arxiv.org/abs/2506.18123">RoboArena</a>（论文）<div class="q">真机评测为什么用双盲两两比较而不是成功率？这和 GDPval 的专家盲评有什么相似？</div></div></div>
+<div class="task-row"><div class="t">2 小时</div><div><b>写</b>：把 SIMPLER 的「仿真—真机相关性」方法，改写成一份「UE 渲染比对 verifier 和人工判断的一致率」验证方案（半页）<div class="q">你需要多少个提交、哪些人来判，才能说这个 verifier 可信？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 7 周 · VLA 的数据与评测</h3>
+<div class="task-row"><div class="t">1 小时</div><div>站内 G 章 VLA 一节</div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div><a href="https://arxiv.org/abs/2406.09246">OpenVLA</a>（论文）、<a href="https://github.com/Physical-Intelligence/openpi">openpi README</a>（仓库）<div class="q">OpenVLA 用了什么数据？π0 系列开放了哪些权重？</div></div></div>
+<div class="task-row"><div class="t">1 小时</div><div><a href="https://huggingface.co/docs/lerobot/lerobot-dataset-v3">LeRobotDataset v3 文档</a>（官方文档）<div class="q">表格数据和视频为什么分开存？和你的轨迹三层分离有什么对应？</div></div></div>
+<div class="task-row"><div class="t">1.5 小时</div><div><a href="https://arxiv.org/abs/2505.19789">RL 能给 VLA 带来什么</a>、<a href="https://arxiv.org/abs/2509.09674">SimpleVLA-RL</a>、<a href="https://arxiv.org/abs/2511.14759">π*0.6 RECAP</a>（论文摘要和引言）<div class="q">仿真里的 RL 和真机上的 RL，奖励分别从哪里来？</div></div></div>
+<div class="task-row"><div class="t">2 小时</div><div><b>动手</b>：下载一个小的 LeRobot 格式数据集，用 <code>uv</code> 写脚本读出一条 episode 的动作序列和一帧图像，画出动作随时间的曲线<div class="q">一条 episode 有多少帧、动作是几维的？</div></div></div>
+</div>
+
+<div class="week">
+<h3>第 8 周 · LLM 生成任务与奖励，综合练习</h3>
+<div class="task-row"><div class="t">2 小时</div><div><a href="https://arxiv.org/abs/2310.12931">Eureka</a>、<a href="https://arxiv.org/abs/2410.03645">GenSim2</a>、<a href="https://arxiv.org/abs/2311.01455">RoboGen</a>（论文）<div class="q">它们怎么保证生成的任务可解、奖励没漏洞？和你的入库关卡比，缺了哪几道？</div></div></div>
+<div class="task-row"><div class="t">5 小时</div><div><b>综合练习</b>：设计一个机器人操作的题型（建议从「恢复失败起点」或「装回被拿走的零件」开始），写一份一页的题型说明：指令模板、起点构造、成功判定代码（伪代码即可）、难度旋钮、入库关卡、放量公式、训练 / 评测划分方式。按 H 章的问题清单自问一遍<div class="q">这个题型的每道新题要人做什么？如果答案是「什么都不用做」，它的多样性从哪来？</div></div></div>
+</div>
+
+<h2 id="glossary">术语表</h2>
+<p>按首字母或拼音排列，括号里是常见英文。</p>
+<dl class="gloss">
+  <dt>agent<small>agent</small></dt><dd>被训练或被评测的对象：一个模型加上让它能调工具、多轮交互的外壳程序。</dd>
+  <dt>agent 外壳<small>harness / scaffold</small></dt><dd>包在模型外面、负责调工具、管理上下文的程序，例如 Claude Code、Codex、OpenHands、terminus-2。</dd>
+  <dt>AgentNet<small>AgentNet / OpenCUA</small></dt><dd>一种 computer-use 轨迹格式：一步 = 一张截图 + 一次键鼠动作，坐标归一化。你的专家轨迹按它导出。</dd>
+  <dt>ATIF<small>Agent Trajectory Interchange Format</small></dt><dd>Harbor 定义的 agent 轨迹 JSON 格式，当前 v1.8；一步 = 一次模型调用及其工具调用和返回。见 D 章。</dd>
+  <dt>BDDL<small>Behavior Domain Definition Language</small></dt><dd>LIBERO、BEHAVIOR 用的声明式任务语言，用谓词写初始状态和目标。</dd>
+  <dt>bench / 基准<small>benchmark</small></dt><dd>留作测试、不进训练的一组任务。和训练环境是同一种东西的两种用法。</dd>
+  <dt>参考解<small>reference solution / oracle</small></dt><dd>出题方给的、能拿满分的解，证明题可解。Harbor 里由 <code>oracle</code> agent 运行。</dd>
+  <dt>冷启动<small>cold start</small></dt><dd>RL 时模型一次都做不对、没有信号可学的状态。通常用少量 SFT 示范解决。</dd>
+  <dt>稠密奖励 / 稀疏奖励<small>dense / sparse reward</small></dt><dd>稀疏：只在成功时给分；稠密：按中间进度给分。稠密好学但容易被钻。</dd>
+  <dt>对照组<small>controls</small></dt><dd>一组已知对错的提交（参考、什么都不做、可接受变体、错误变体），用来证明 verifier 分得开。你的 3D 包里叫 <code>_controls</code>。</dd>
+  <dt>组（一组 rollout）<small>group</small></dt><dd>同一道题在一次训练迭代里跑的多次尝试，组内比较好坏（GRPO 一类算法）。</dd>
+  <dt>VLA<small>vision-language-action model</small></dt><dd>看画面、听指令、输出机器人动作的模型。见 G 章。</dd>
+  <dt>假阳性 / 假阴性<small>false positive / negative</small></dt><dd>verifier 的两种错：没做对判过 / 做对了判不过。</dd>
+  <dt>镜像<small>image</small></dt><dd>装好系统、软件、依赖的只读模板，环境实例从它复制。</dd>
+  <dt>可解性证明<small>solvability</small></dt><dd>证明一道题在给定输入下能做到满分，最好用只依赖公开输入的解来证明。</dd>
+  <dt>快照<small>snapshot</small></dt><dd>某一时刻环境的完整状态，可以回滚到这里。</dd>
+  <dt>rollout<small>rollout</small></dt><dd>模型在环境里做一次题的完整过程，产出轨迹和奖励。</dd>
+  <dt>rubric<small>rubric</small></dt><dd>评分细则，最好拆成一条条二值判断；用于无法程序判分的任务。</dd>
+  <dt>RL<small>reinforcement learning</small></dt><dd>不给答案、让模型自己试并按奖励调整的训练方式。</dd>
+  <dt>reward hacking / 钻空子<small>reward hacking</small></dt><dd>模型利用判分或环境的漏洞拿高分，而不是完成任务本身。</dd>
+  <dt>SFT<small>supervised fine-tuning</small></dt><dd>用示范数据（输入、正确输出）做的监督微调。</dd>
+  <dt>sim-to-real<small>sim-to-real transfer</small></dt><dd>把仿真里学会的策略迁移到真机。差距分动力学、感知、执行三类。</dd>
+  <dt>沙箱<small>sandbox</small></dt><dd>隔离、可重置、可并行的运行空间。Harbor 命令行里仍叫 environment。</dd>
+  <dt>separate verifier<small>separate verifier sandbox</small></dt><dd>判分在另一个沙箱里跑，agent 影响不到判分进程。</dd>
+  <dt>题型<small>task family / template</small></dt><dd>指令模板 + 起点构造 + verifier + 难度旋钮 + 入库关卡，换输入就出新题。</dd>
+  <dt>特权状态<small>privileged state</small></dt><dd>仿真器能读到、真机上读不到的信息（如物体精确位姿）。仿真里的成功判定常依赖它。</dd>
+  <dt>Trial / Job<small>Harbor</small></dt><dd>Harbor 里一个 agent 做一道题一次叫 trial，一批 trial 叫 job。</dd>
+  <dt>verifier<small>verifier</small></dt><dd>回合结束后读最终状态、输出分数的程序。见 B 章。</dd>
+  <dt>系统辨识<small>system identification</small></dt><dd>用真机数据估出物理参数，再修正仿真。</dd>
+  <dt>域随机化<small>domain randomization</small></dt><dd>把仿真里的渲染和物理参数随机化，让策略对真实世界的差异更鲁棒。</dd>
+  <dt>做旧<small>（你的术语）</small></dt><dd>出题前先在正确工程里抹名字、加同类背景改动，让破坏不再是全工程唯一的例外。</dd>
+  <dt>泄题探测器<small>（你的术语）leak detector</small></dt><dd>只看起点、不看答案的攻击程序；把真实破坏排进前几名就判题不合格。</dd>
+  <dt>种子分布<small>（你的术语）seed distribution</small></dt><dd>真实工作里指令怎么写、起点多复杂、怎么算做对、难度怎么分层。合成题目的前提。</dd>
+  <dt>pass@k<small>pass@k</small></dt><dd>k 次尝试里至少一次成功的概率；pass@1 就是单次成功率。</dd>
+  <dt>污染<small>contamination</small></dt><dd>评测题（或其答案）出现在训练数据里，导致分数虚高。</dd>
+  <dt>MCP<small>Model Context Protocol</small></dt><dd>一种让模型调用外部工具的协议。UE 5.8 自带官方的 MCP 插件（实验性）。</dd>
+  <dt>MDP / POMDP<small>(partially observable) Markov decision process</small></dt><dd>RL 的数学框架：状态、动作、转移、奖励；POMDP 是 agent 看不到完整状态的版本。</dd>
+  <dt>Newton<small>Newton physics</small></dt><dd>NVIDIA、Google DeepMind、Disney Research 发起的 GPU 物理引擎，Isaac Lab 3.0 的物理后端。</dd>
+  <dt>LeRobotDataset<small>LeRobot</small></dt><dd>Hugging Face 的机器人数据集格式，表格用 Parquet、视频用 MP4 分片。</dd>
+</dl>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>第 2 周的动手项里，nop agent 在茶壶题上应该得几分？如果它得了非 0 分，说明什么？
+    <details><summary>看答案</summary><div>应该得 0（没有交付文件，判分记为候选失败 0 分）。如果非 0，说明 verifier 有假阳性：起点或环境里已有能被判分接受的东西，题目要修。</div></details></li>
+  <li>八周结束时的综合练习，为什么要求写「放量公式」和「训练 / 评测划分方式」，而不只是一道题？
+    <details><summary>看答案</summary><div>因为环境项目的价值在题型而不在单题：放量公式说明能出多少道彼此有价值的题，划分方式说明评测分数可不可信。只设计一道题，测的是出题能力；设计题型，测的是做环境产品的能力。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

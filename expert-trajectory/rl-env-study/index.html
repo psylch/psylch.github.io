@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="hero">
+  <h1>RL 环境自学<em>从你做过的数据，到机器人仿真</em></h1>
+  <p class="lead-in">这个站把你过去几个月做的事——专家轨迹采集、UE bench、3D 重建任务、合作方流程分析、数据交付验收——串成一套对「面向 LLM agent 的强化学习环境」的完整理解，再延伸到机器人仿真（LLM for physical AI）。</p>
+  <p>每章的结构都一样：开头三个问题，正文里每个概念按「解决什么问题 → 定义 → 你的例子」讲，绿色的「在你的工作里」框指到具体文件，结尾有自测。</p>
+</header>
+
+<h2>一张图看懂全站</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 360" role="img" aria-label="全站结构">
+  <defs><marker id="i1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect x="300" y="14" width="260" height="62" rx="6" class="s-hot"/>
+  <text x="430" y="40" class="t-hot" text-anchor="middle">A 全景：七个部件</text>
+  <text x="430" y="62" class="t-xs" text-anchor="middle">指令 · 起点 · 动作 · 观测 · verifier · 沙箱 · 轨迹</text>
+  <rect x="20" y="118" width="180" height="70" rx="5" class="s-c5"/><text x="110" y="146" class="t-c5" text-anchor="middle">B verifier</text><text x="110" y="168" class="t-xs" text-anchor="middle">判分怎么做才可信</text>
+  <rect x="230" y="118" width="180" height="70" rx="5" class="s-c3"/><text x="320" y="146" class="t-c3" text-anchor="middle">C 沙箱</text><text x="320" y="168" class="t-xs" text-anchor="middle">在哪跑、怎么隔、怎么重置</text>
+  <rect x="440" y="118" width="180" height="70" rx="5" class="s-c6"/><text x="530" y="146" class="t-c6" text-anchor="middle">D Harbor 与 ATIF</text><text x="530" y="168" class="t-xs" text-anchor="middle">任务格式与轨迹格式</text>
+  <rect x="650" y="118" width="190" height="70" rx="5" class="s-c1"/><text x="745" y="146" class="t-c1" text-anchor="middle">E 数据和环境</text><text x="745" y="168" class="t-xs" text-anchor="middle">成品怎么变起点、怎么放量</text>
+  <path d="M380,76 L120,116" class="s-line" marker-end="url(#i1)"/><path d="M410,76 L330,116" class="s-line" marker-end="url(#i1)"/><path d="M450,76 L520,116" class="s-line" marker-end="url(#i1)"/><path d="M480,76 L735,116" class="s-line" marker-end="url(#i1)"/>
+  <rect x="20" y="230" width="260" height="60" rx="5" class="s-box"/><text x="150" y="256" class="t-b" text-anchor="middle">F 行业怎么做</text><text x="150" y="276" class="t-xs" text-anchor="middle">五类玩家、公开方法</text>
+  <rect x="300" y="230" width="260" height="60" rx="5" class="s-c2"/><text x="430" y="256" class="t-c2" text-anchor="middle">G 物理仿真</text><text x="430" y="276" class="t-xs" text-anchor="middle">同样七个部件，多了物理和真机</text>
+  <rect x="580" y="230" width="260" height="60" rx="5" class="s-box"/><text x="710" y="256" class="t-b" text-anchor="middle">H PM 视角</text><text x="710" y="276" class="t-xs" text-anchor="middle">阶段、验收、成本、问题清单</text>
+  <path d="M430,188 L430,228" class="s-line dash" marker-end="url(#i1)"/>
+  <path d="M110,188 L150,228" class="s-line dash" marker-end="url(#i1)"/>
+  <path d="M745,188 L710,228" class="s-line dash" marker-end="url(#i1)"/>
+  <text x="430" y="330" class="t-s" text-anchor="middle">I 学习路径：八周读和做的清单 + 术语表</text>
+</svg>
+</div>
+<figcaption>A 是地基；B 到 E 各放大一个部件，也是你一手经验最多的部分；F、G、H 往外延伸；I 把它们排成八周。</figcaption>
+</figure>
+
+<h2>建议先读这三页</h2>
+<div class="cards">
+  <a href="a-anatomy.html"><span class="n">A</span><b>全景</b><span>先认全七个部件，再看它们在你的 mut-p13 上各是哪个文件。后面所有章节都以它为坐标。</span></a>
+  <a href="e-data-env.html"><span class="n">E</span><b>数据和环境的关系</b><span>你最有一手经验的部分：四种从成品构造起点的办法，和「轨迹 → 题型 → 放量」这条链。</span></a>
+  <a href="g-physical.html"><span class="n">G</span><b>从数字环境到物理仿真</b><span>同样的七个部件搬到机器人上。最后一节的迁移地图说清哪些能力能直接搬、哪些要新学。</span></a>
+</div>
+
+<h2>全部章节</h2>
+<div class="cards">
+  <a href="a-anatomy.html"><span class="n">A</span><b>全景：一个 RL 环境由什么组成</b><span>七个部件；bench 与训练环境的区别；一次训练迭代的量级。</span></a>
+  <a href="b-verifier.html"><span class="n">B</span><b>verifier 设计</b><span>五种判分方式；已记录的钻空子案例与防线；对照组与难度校准；合作方环节的可验证性。</span></a>
+  <a href="c-sandbox.html"><span class="n">C</span><b>环境与沙箱</b><span>镜像、容器、虚拟机、快照；重置与确定性；代码类 vs computer-use 类；GUI、GPU、Windows 与授权。</span></a>
+  <a href="d-harbor-atif.html"><span class="n">D</span><b>Harbor 与 ATIF</b><span>任务目录、奖励文件、沙箱后端、ATIF 字段；与 Terminal-Bench、SWE-bench、OSWorld 的关系；UE 题装进 Harbor 缺什么。</span></a>
+  <a href="e-data-env.html"><span class="n">E</span><b>数据和环境的关系</b><span>SFT 数据与 RL 任务；从成品构造起点的四种办法；题型与放量公式。</span></a>
+  <a href="f-industry.html"><span class="n">F</span><b>行业现在怎么做</b><span>环境供应商、专家数据公司、平台标准、实验室自建、学术基准。<span class="pill">一家待确认</span></span></a>
+  <a href="g-physical.html"><span class="n">G</span><b>从数字环境到物理仿真</b><span>仿真器现状、成功判定代码、LLM 生成奖励、编码智能体批量造环境到了哪一步、sim-to-real、VLA 数据与评测、迁移地图。</span></a>
+  <a href="h-pm.html"><span class="n">H</span><b>PM 视角</b><span>六个阶段与放行证据；验收清单；成本结构；失败方式；团队与问题清单。</span></a>
+  <a href="i-path.html"><span class="n">I</span><b>学习路径与术语表</b><span>八周，每项带时间和该回答的问题；四十个术语。</span></a>
+</div>
+
+<h2>阅读约定</h2>
+<table>
+  <thead><tr><th>标记</th><th>意思</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag paper full">论文·读原文</span> <span class="tag doc full">官方·读原文</span> <span class="tag repo full">仓库·读原文</span> <span class="tag blog full">博客·读原文</span></td><td>来源类型；实底的标签表示调研时实际打开了原文（长文可能只读了前半，会注明）</td></tr>
+    <tr><td><span class="tag paper abs">论文·仅摘要</span></td><td>虚线边的标签表示只看到了摘要或搜索结果片段，没读到原文</td></tr>
+    <tr><td><span class="inf">推断</span> 和「我的推断」框</td><td>编写者的引申，不是来源原话，也不是你已经做出的判断</td></tr>
+    <tr><td>绿色「在你的工作里」框</td><td>这个概念在你做过的哪类工作里出现过：专家轨迹采集、UE 任务基准、3D 重建任务、制作流程分析、数据交付验收</td></tr>
+    <tr><td>右上角「搜索」或按 <code>/</code></td><td>全站搜索，空格分开多个词</td></tr>
+    <tr><td>右上角 ◐</td><td>切换亮色 / 暗色；默认跟随系统</td></tr>
+  </tbody>
+</table>
+
+<div class="note">外部事实的核对日期是 2026-12-05。Harbor、各仿真器、各家模型都在快速变化，做决定前以链接里的当前版本为准。合作方一律称「合作方」。</div>
+
+</main>
+</body>
+</html>

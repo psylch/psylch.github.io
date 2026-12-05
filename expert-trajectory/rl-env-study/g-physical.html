@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G · 从数字环境到物理仿真 · RL 环境自学</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Noto+Serif+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<main class="doc">
+
+<header class="ch-head">
+  <div class="no">第 G 章</div>
+  <h1>从数字环境到物理仿真</h1>
+  <p class="lede">机器人仿真里的 RL 环境，七个部件一个不少，但每个部件里都多了一样东西：物理。这一章先认清现在的工具和基准，再看「让编码智能体批量造环境」做到了哪一步，最后逐项看你已有的能力哪些能直接搬过去、哪些要新学。</p>
+</header>
+
+<section class="q3">
+  <div class="lab">读完你应该能回答</div>
+  <ol>
+    <li>机器人仿真里的「成功判定」一般怎么写？让编码智能体批量造环境，现在哪几套工作交出了可复位、可程序判分的单元？</li>
+    <li>sim-to-real 的差距分哪几类？业界用什么办法缩小它，又用什么办法证明「仿真里的分数能代表真机」？</li>
+    <li>VLA 模型需要什么数据、怎么评测？RL 现在在 VLA 训练里扮演什么角色？</li>
+  </ol>
+</section>
+
+<div class="note">本章外部事实有两个来源：「让编码智能体批量造仿真环境」一节来自你 2026-12-03 的<a href="/expert-trajectory/sim-data-line-notes/">仿真数据产线笔记</a>（那次逐篇读了原文）；其余由调研子代理在 2026-12-05 读取官方仓库、文档和论文摘要收集。版本号随时会变，以链接为准。标「仅摘要」的未读到原文。</div>
+
+<h2>为什么物理仿真是同一件事，又不是同一件事</h2>
+
+<p>你一路做下来的问题是「agent 在一个软件里干完活，看起来做完了，实际对不对」。机器人 RL 的问题是「机器人在一个物理世界里干完活，看起来做完了，实际对不对」。七个部件逐一对照：</p>
+
+<table>
+  <thead><tr><th>部件</th><th>你的 UE / 3D 环境</th><th>机器人仿真环境</th><th>新多出来的难点</th></tr></thead>
+  <tbody>
+    <tr><td>① 指令</td><td>一句含糊的投诉</td><td>一句语言指令（「把黑碗放到盘子上」）</td><td>指令要能落到机器人的身体能力上</td></tr>
+    <tr><td>② 初始状态</td><td>做旧工程 + 破坏脚本</td><td>场景、物体、物体位姿、机器人位姿，通常带随机化</td><td>物理参数（质量、摩擦）也是起点的一部分</td></tr>
+    <tr><td>③ 动作</td><td>工具调用、脚本、点击</td><td>关节角度、末端位姿、夹爪开合，每秒几十次</td><td>连续、高频、低层；一个动作错一点会累积</td></tr>
+    <tr><td>④ 观测</td><td>截图、日志、属性</td><td>相机图像、深度、关节状态、力觉、触觉</td><td>传感器噪声；仿真画面和真实画面不一样</td></tr>
+    <tr><td>⑤ verifier</td><td>状态检查、渲染比对、隐藏真值</td><td>写在代码里的成功判定（物体在目标上、夹爪松开、机器人静止）</td><td>判定依赖物理是否算得对</td></tr>
+    <tr><td>⑥ 沙箱</td><td>UE 在一台 Mac 或 Windows GPU 机上</td><td>GPU 上并行几千个物理场景</td><td>物理引擎的确定性与速度</td></tr>
+    <tr><td>⑦ 轨迹</td><td>截图 + 键鼠 + 保存文件</td><td>每帧的图像 + 关节状态 + 动作</td><td>体积巨大（多路视频）</td></tr>
+    <tr><td>多出来的一项</td><td>—</td><td><b>真机</b>：仿真里学会的要在真实机器人上也行</td><td>sim-to-real 差距；真机评测贵且慢</td></tr>
+  </tbody>
+</table>
+
+<div class="note key">最大的结构性差别只有一条：<b>你的环境本身就是最终产品</b>（模型在 UE 里干的活就是真的活），<b>机器人仿真只是真实世界的替身</b>。所以机器人环境的 verifier 之外还多了一层验证：仿真里的分数和真机的分数相关吗？</div>
+
+<h2>仿真器：现在用什么</h2>
+
+<p>一个重要的趋势：NVIDIA、Google DeepMind 和 Disney Research 发起的 <b>Newton</b> 物理引擎（Linux 基金会项目，Apache-2.0）和 <b>MuJoCo Warp</b> 正在成为共享的 GPU 物理层，Isaac Lab 3.0 和 MuJoCo Playground 都已经架在它上面。</p>
+
+<table>
+  <thead><tr><th>仿真器</th><th>当前版本（2026-12）</th><th>特点</th><th>典型用途</th><th>许可</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://github.com/isaac-sim/IsaacLab">Isaac Lab</a></td><td>3.0.0（2026-10-20）</td><td>一套任务接口跑在多种物理和渲染后端上（Newton、PhysX、RTX）；Isaac Sim 变成可选；GPU 上并行几千个环境</td><td>运动和操作的 RL、sim-to-real、模仿学习</td><td>BSD-3</td></tr>
+    <tr><td><a href="https://github.com/isaac-sim/IsaacSim">Isaac Sim</a></td><td>6.2.0（2026-10-14）</td><td>PhysX + RTX 渲染，基于 Omniverse / USD；ROS 桥、传感器、合成数据生成、遥操作；6.2 带系统辨识工具</td><td>全栈仿真、合成数据</td><td>仓库 Apache-2.0，部分组件另有条款</td></tr>
+    <tr><td><a href="https://github.com/newton-physics/newton">Newton</a></td><td>1.8.0（2026-11-11）</td><td>基于 NVIDIA Warp，MuJoCo Warp 为主后端，可微分，支持 OpenUSD</td><td>Isaac Lab 3.0 的物理后端；研究</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/google-deepmind/mujoco">MuJoCo</a> / <a href="https://github.com/google-deepmind/mujoco_warp">MuJoCo Warp</a> / MJX</td><td>4.1.0（2026-12-01）</td><td>软接触刚体物理，CPU 原生；GPU 走 MJX 或 MuJoCo Warp</td><td>RL 和控制研究、sim-to-real</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/google-deepmind/mujoco_playground">MuJoCo Playground</a></td><td>1.1.0（2026-11-23）</td><td>现成的 sim-to-real 任务套件（全身跟踪、SO-101 机械臂的遥操作、系统辨识、抓方块）</td><td>入门和 sim-to-real 示例</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/Genesis-Embodied-AI/Genesis">Genesis</a></td><td>1.5.0（2026-11-23）</td><td>多物理（刚体、FEM、MPM、流体），跨厂商 GPU</td><td>具身 AI、数据生成</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/haosulab/ManiSkill">ManiSkill3</a></td><td>3.0.1（2026-04），更新放缓</td><td>SAPIEN/PhysX，GPU 并行仿真加渲染，每个并行环境可以是不同场景</td><td>操作任务的 RL / 模仿学习基准</td><td>代码 Apache-2.0，资产 CC BY-NC 4.0</td></tr>
+    <tr><td><a href="https://github.com/ARISE-Initiative/robosuite">robosuite</a></td><td>1.5.2</td><td>基于 MuJoCo，1.5 加了人形和全身控制器</td><td>操作基准；RoboCasa 的底层</td><td>MIT</td></tr>
+    <tr><td>Gazebo（gz-sim）、Drake</td><td>gz-sim 10、Drake 1.59</td><td>CPU；Gazebo 偏 ROS 系统级仿真，Drake 偏控制和规划</td><td>不是大规模 RL 的首选</td><td>Apache-2.0 / BSD-3</td></tr>
+    <tr><td>PyBullet</td><td>最后一个版本是 2022 年</td><td>维护状态</td><td>老项目</td><td>—</td></tr>
+  </tbody>
+</table>
+<p class="small muted">全部来自各仓库的 README 和 release 页（读原文）。Genesis 官方宣称的速度数字没有核实。</p>
+
+<div class="note warn">注意资产许可：ManiSkill 的资产是 CC BY-NC（非商用）。和你在 UE 里遇到的 Fab NoAI 标记一样，<b>仿真器开源不等于场景和物体资产能商用</b>。做商业环境时，资产清单要单独过一遍许可。</div>
+
+<h2>基准与成功判定：verifier 怎么写</h2>
+
+<p>好消息是：机器人基准的成功判定几乎全部是<b>读仿真器内部状态的代码谓词</b>，正是你最熟悉的「状态检查」。</p>
+
+<h3>三个真实的例子</h3>
+<p><b>ManiSkill 的 PickCube</b>（拿起方块放到目标点）：成功 = 方块离目标足够近 <b>且</b> 机器人静止。注意它是对几千个并行环境一起算的张量。</p>
+<pre><code>def evaluate(self):
+    is_obj_placed = torch.linalg.norm(self.goal_site.pose.p - self.cube.pose.p, axis=1) &lt;= self.goal_thresh
+    is_grasped = self.agent.is_grasping(self.cube)
+    is_robot_static = self.agent.is_static(0.2)
+    return {"success": is_obj_placed &amp; is_robot_static, ...}</code></pre>
+<p class="small muted">来源：<a href="https://github.com/haosulab/ManiSkill/blob/main/mani_skill/envs/tasks/tabletop/pick_cube.py">pick_cube.py</a><span class="tag repo full">源码·读原文</span>（节选）</p>
+
+<p><b>LIBERO</b>：用一种叫 BDDL 的声明式语言写目标，每一步检查一次。</p>
+<pre><code>(:init (On akita_black_bowl_1 main_table_table_center) (On plate_1 main_table_plate_region) ...)
+(:goal (And (On akita_black_bowl_1 plate_1)))</code></pre>
+<p class="small muted">来源：LIBERO 仓库的 bddl 文件<span class="tag repo full">源码·读原文</span>。<code>On</code> 等谓词是 Python 类，背后是接触和包含检测。</p>
+
+<p><b>RoboCasa</b>：每个任务一个 <code>_check_success()</code>，例如「物体在容器里 <b>且</b> 夹爪离物体足够远」。<span class="tag repo full">源码·读原文</span></p>
+
+<h3>和你的 verifier 对照</h3>
+<table>
+  <thead><tr><th>机器人基准的做法</th><th>你已经做过的同一个思想</th></tr></thead>
+  <tbody>
+    <tr><td>成功 = 几何 / 接触谓词</td><td>3D 重建按区域算表面距离；合作方「镜头组装」检查脚到地面、手到道具的距离</td></tr>
+    <tr><td>附加「机器人静止」「夹爪松开」</td><td>「没保存算失败」：结果必须是稳定的、交付了的状态，不是碰巧路过</td></tr>
+    <tr><td>BDDL 声明式目标，初始状态也用同一套谓词写</td><td>破坏题的起点和判分用同一套机位和同一个「看得见」定义</td></tr>
+    <tr><td>成功判定（指标）和稠密奖励（训练信号）是两个函数</td><td>评测用 0/1、训练用未封顶的连续分（你对 3D 任务的建议）</td></tr>
+  </tbody>
+</table>
+
+<h3>主要基准一览</h3>
+<table>
+  <thead><tr><th>基准</th><th>规模与内容</th><th>成功怎么判</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://github.com/Lifelong-Robot-Learning/LIBERO">LIBERO</a></td><td>130 个任务，4 个子集，带人类遥操作示范；仓库已基本冻结</td><td>BDDL 目标谓词</td></tr>
+    <tr><td><a href="https://github.com/robocasa/robocasa">RoboCasa / RoboCasa365</a></td><td>365 个任务（在 LLM 辅助下编写）、2,500 多个厨房场景、600 多小时人类示范 + 1,600 多小时自动生成；有排行榜</td><td>每任务 <code>_check_success()</code></td></tr>
+    <tr><td>CALVIN</td><td>长程、语言条件、多个任务连做</td><td>每个任务一组阈值（门开了多少、方块推了多远）</td></tr>
+    <tr><td>RLBench</td><td>100 个手工设计任务，CoppeliaSim</td><td>注册成功条件（如接近传感器检测到）</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2405.05941">SimplerEnv</a></td><td>对 Google 机器人和 WidowX 真机任务做的仿真复刻</td><td>仿真成功率，<b>并用和真机的相关性证明自己有效</b></td></tr>
+    <tr><td><a href="https://behavior.stanford.edu/challenge/index.html">BEHAVIOR-1K / 挑战赛</a></td><td>1,000 个家务活动；2026 挑战赛 100 个完整长任务</td><td>BDDL 符号目标，<b>带部分分</b></td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2506.18123">RoboArena</a></td><td>真机评测：多家机构用同一种机器人平台，双盲两两对比</td><td>人的偏好，不是代码</td></tr>
+  </tbody>
+</table>
+
+<div class="mine">
+<p>SimplerEnv 的做法值得特别注意，因为它回答的是你在 B 章里问过的同一个问题：<b>verifier 本身对不对</b>。它在仿真里复刻真机任务（贴上真实背景、对齐纹理和控制），然后用 6 个模型检查点在仿真和真机上各测一遍，报告两者的相关系数：「视觉匹配」版 Pearson r = 0.924。这和你要求 LLM judge 先和人工对过一致率、要求渲染比对先从噪声里量阈值，是同一种纪律：<b>代理指标要先证明它跟踪真实指标</b>。</p>
+</div>
+
+<h2>奖励怎么写，以及让 LLM 来写</h2>
+
+<h3>稀疏奖励和稠密奖励</h3>
+<p>机器人 RL 里，只在成功时给 1 的稀疏奖励很难学：机械臂随机乱动几乎不可能碰巧把方块放好。所以常用<b>分阶段的稠密奖励</b>：ManiSkill 的 PickCube 奖励 = 靠近方块（距离越近越高）+ 抓住了 + 抓着时离目标越近越高 + 放好后保持静止，成功时直接给满分。</p>
+<p>代价是：稠密奖励是人设计的「中间目标」，模型可能学会刷中间目标而不完成任务（例如一直把手停在方块附近拿「靠近」分）。这就是机器人领域的 reward hacking。所以惯例是：<b>训练用稠密奖励，评测只报成功判定</b>，两者是两个函数。</p>
+
+<h3>LLM / VLM 生成任务和奖励</h3>
+<p>这一支工作和你的方向最近：用大模型批量生成「任务 + 场景 + 奖励代码」。</p>
+<table>
+  <thead><tr><th>工作</th><th>做了什么</th><th>来源</th></tr></thead>
+  <tbody>
+    <tr><td>Eureka</td><td>GPT-4 写奖励代码，用 RL 训练的反馈做进化搜索；在 29 个环境里 83% 超过人类专家写的奖励</td><td><a href="https://arxiv.org/abs/2310.12931">2310.12931</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>Text2Reward</td><td>把语言目标加环境的简要描述变成可执行的稠密奖励程序</td><td><a href="https://arxiv.org/abs/2309.11489">2309.11489</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>RoboGen</td><td>「提出—生成—学习」：LLM 提任务，生成场景和资产、奖励或任务分解，再学技能</td><td><a href="https://arxiv.org/abs/2311.01455">2311.01455</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>GenSim / GenSim2</td><td>LLM 生成仿真任务代码，把基准扩到 100 多个任务；GenSim2 做长程、带关节物体的任务，和真机数据混训比只用真机好约 20%</td><td><a href="https://arxiv.org/abs/2310.01361">2310.01361</a>、<a href="https://arxiv.org/abs/2410.03645">2410.03645</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>Gen2Sim</td><td>生成模型产出 3D 资产、任务描述、分解和奖励</td><td><a href="https://arxiv.org/abs/2310.18308">2310.18308</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>RoboVerse</td><td>跨仿真器的统一平台、合成数据和基准</td><td><a href="https://arxiv.org/abs/2504.18904">2504.18904</a><span class="tag paper full">摘要页</span></td></tr>
+    <tr><td>RoboCLIP</td><td>用视频—语言模型给奖励：rollout 和一段示范视频或一句话有多像，不需要手写奖励</td><td><a href="https://arxiv.org/abs/2310.07899">2310.07899</a><span class="tag paper full">摘要页</span></td></tr>
+  </tbody>
+</table>
+<div class="note infer">除了 RoboCLIP 这类用视觉模型打分的，其余工作都假设能读到仿真器的内部状态来写成功判定和奖励。这正是你在 UE 里一直在做的「程序判分」。用 VLM 看画面判成功（对应你的第⑤类判分）在真机上不可避免，但这次没有收集到关于真机 VLM 成功检测器可靠性的材料，是本站的一个空白。</div>
+
+<div class="mine">
+<p>对照你的「出题全部由代码规则决定」：GenSim、RoboGen 是让 LLM 生成任务，你的破坏题是让代码规则生成任务。两者可以互补：LLM 负责提出多样的任务想法，代码关卡负责保证每道题可解、可判、不泄题。你在破坏题上积累的入库关卡（起点判不过、参考判过、偷懒修法判不过、泄题探测器），在 LLM 生成机器人任务时同样需要。这批 2023–2024 年的论文多数没有做到这么严；2026 年的几套工作开始补上了，见下一节。</p>
+</div>
+
+<h2 id="agent-built">让编码智能体批量造仿真环境：现在做到哪一步</h2>
+
+<div class="note"><b>这一节的材料来源。</b>你在 2026-12-03 做过一份<a href="/expert-trajectory/sim-data-line-notes/">仿真数据产线笔记</a>，当时逐篇打开了下面这些论文、仓库和官方页面。这里不重新调研，只把那份笔记里的事实重新讲一遍，讲成能学会的样子。数字都是作者自报，没有人复现过。要查出处和「哪些没打开」，看那份笔记的<a href="/expert-trajectory/sim-data-line-notes/sources.html">来源页</a>。</div>
+
+<div class="concept">
+  <div class="k">解决什么问题</div><div class="v">上一节的 GenSim、RoboGen 让大模型写任务代码，但物理是引擎里现成的，判成功常靠「策略做成了没有」或「画面像不像」。要拿来大规模训练，还需要更多：环境能复位，动作空间写得清清楚楚，成功与否由程序读物理状态判定。能稳定、成批地交出这样的环境，才算一条「产线」。</div>
+  <div class="k">定义</div><div class="v"><b>环境单元</b>：一份能加载、能复位、声明了动作空间、验证器读物理状态判分、许可写清楚的仿真环境。网格文件夹不是单元，一段机器人在仿真里走动的视频也不是。</div>
+  <div class="k">你的例子</div><div class="v">你在 UE 里做的每一道破坏题都是一个单元：起点可重放、可写范围有声明、判分只看渲染结果、过门要求起点判不过、参考判过。机器人这边要的东西一样，只是判分读的是位姿、接触和速度，不是画面。</div>
+</div>
+
+<h3>四类工作，按「产物」分，不按公司分</h3>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 330" role="img" aria-label="四类工作">
+  <defs><marker id="ga" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text x="430" y="22" class="t-xs" text-anchor="middle">越往右，越接近「别人不找作者也能拿去训练的环境单元」</text>
+  <rect x="20" y="40" width="250" height="132" rx="6" class="s-box"/>
+  <text x="34" y="66" class="t-b">① 人写的仿真基准</text>
+  <text x="34" y="92" class="t-xs">任务少，验证器手写，覆盖窄</text>
+  <text x="34" y="112" class="t-xs">质量最稳，但放不了量</text>
+  <text x="34" y="150" class="t-xs mono">LIBERO · ManiSkill · RoboCasa</text>
+  <rect x="305" y="40" width="250" height="132" rx="6" class="s-c3"/>
+  <text x="319" y="66" class="t-c3">② 模型写任务代码</text>
+  <text x="319" y="92" class="t-xs">物理用引擎现成的</text>
+  <text x="319" y="112" class="t-xs">判成功常靠策略结果或画面</text>
+  <text x="319" y="150" class="t-xs mono">GenSim · RoboGen · Eureka</text>
+  <rect x="590" y="40" width="250" height="132" rx="6" class="s-hot"/>
+  <text x="604" y="66" class="t-hot">③ 写出原生仿真，用物理验收</text>
+  <text x="604" y="92" class="t-xs">可复位、动作有声明</text>
+  <text x="604" y="112" class="t-xs">验证器读物理状态，不看画面</text>
+  <text x="604" y="140" class="t-xs mono">Gym-Anything · RoboUniverse</text>
+  <text x="604" y="158" class="t-xs mono">SimFoundry（场景部分）</text>
+  <path d="M272,106 L302,106" class="s-line" marker-end="url(#ga)"/>
+  <path d="M557,106 L587,106" class="s-line" marker-end="url(#ga)"/>
+  <rect x="590" y="200" width="250" height="78" rx="6" class="s-c5"/>
+  <text x="604" y="224" class="t-c5">给③出的考试</text>
+  <text x="604" y="246" class="t-xs">RoboSimReady：智能体能不能把</text>
+  <text x="604" y="264" class="t-xs">真实观察建成可用仿真</text>
+  <path d="M715,174 L715,198" class="s-line dash" marker-end="url(#ga)"/>
+  <rect x="20" y="200" width="535" height="78" rx="6" class="s-zone"/>
+  <text x="34" y="224" class="t-b">④ 像素世界模型：另一条路</text>
+  <text x="34" y="246" class="t-xs">下一帧画面由模型画出来，没有可复位的物理状态；判分只能看画面。</text>
+  <text x="34" y="264" class="t-xs">例：Genie 4（研究预览，作者自己写物体恒存会漂）。演示视频不算单元。</text>
+  <text x="430" y="312" class="t-xs" text-anchor="middle">分法是那份笔记的推断，不是哪篇论文的官方定义</text>
+</svg>
+</div>
+<figcaption><b>图 G-1</b>　判断一项工作在哪一格，只问一句：它交出来的东西能不能复位、能不能由程序读物理状态判分。</figcaption>
+</figure>
+
+<h3>第③类的三套工作，各自交出了什么</h3>
+<table>
+  <thead><tr><th>工作</th><th>怎么做</th><th>作者自报的规模和结果</th><th>还没交出来的</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://arxiv.org/abs/2610.40565">Gym-Anything for Robotics</a><span class="tag paper full">论文·笔记读原文</span></td><td>编码智能体写仿真和任务；一个「创建—审计」对抗循环，四个审计代理分类检查，其中一个专门用合法机器人动作试图把仿真弄坏。验证器读物理状态，明确禁止用视觉语言模型当裁判</td><td>25 个仿真、200 个环境；测试任务上前沿模型成功率 0%，最高平均奖励 0.06</td><td>文中 π0.5 从 0% 到 53% 是仿真内两道任务，不是真机</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2611.31002">RoboUniverse-10K</a><span class="tag paper full">论文·笔记读原文</span></td><td>从真实机器人视频（以 DROID 为主）重建 Isaac Sim 环境。每题四件：指令、场景、控制接口（关节目标，不给逆运动学）、隐藏验证器，与 Harbor 任务格式兼容</td><td>10,807 个环境；500 道留出题由 10 位专家核过；监督微调把基座从 0.8% 提到 21.2%</td><td>只做了监督微调，在线 RL 是「以后的用途」；作者写场景仍简化、铰链动力学恢复不好、任务偏短</td></tr>
+    <tr><td><a href="https://github.com/NVlabs/SimFoundry">SimFoundry</a><span class="tag repo full">仓库·笔记读原文</span></td><td>短视频 → OmniGibson 场景：分割、网格、物理参数、生成形近变体（digital cousins）、任务提案</td><td>README 自称无需人工标注、一小时内出场景（没人计时过）</td><td>数据生成和策略训练代码尚未发布</td></tr>
+  </tbody>
+</table>
+
+<p>另外两项常被和它们混在一起，要分开看：</p>
+<ul>
+  <li><b>RoboSimReady</b>（<a href="https://arxiv.org/abs/2612.00957">2612.00957</a><span class="tag paper full">论文·笔记读原文</span>）是考试：给智能体房间视频、物体参考或机器人演示，限时 45 分钟建出机器人能用的仿真。六个编码智能体最高综合分 43/100；人类专家用同样的观察、同样 45 分钟修过的资产能过全部检查。</li>
+  <li><b>NVIDIA Microduck 技术帖</b>（<a href="https://developer.nvidia.com/blog/using-ai-agents-to-teach-robots-like-microduck-to-walk-in-simulation/">developer.nvidia.com</a><span class="tag blog full">博客·笔记读原文</span>）是一次示范：从提示到 USD 资产，再到 Isaac Lab 训练（4,096 个并行环境、一块工作站 GPU），有实体行走的图注，但没有仿真和真机的相关数字。它说明这条路走通过一次，不等于已发布一条可复现的产线。</li>
+</ul>
+
+<div class="note key"><b>记住这一条：</b>规模数字的单位各不相同（仿真、环境、场景、并行环境），不能横比「谁更大」。先问它属于哪一格，再问它的验证器会不会拒绝错的做法。</div>
+
+<h3>一个单元要写清的九栏</h3>
+<p>那份笔记把「一个可交付单元」收成九栏。第九栏「证据」是产线和演示的分界：没有证据的栏视为没做。</p>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 300" role="img" aria-label="单元九栏">
+  <rect x="20" y="14" width="264" height="80" rx="5" class="s-box"/><text x="34" y="40" class="t-b">1 身份</text><text x="34" y="62" class="t-xs">名称、一句话任务</text><text x="34" y="80" class="t-xs">引擎与版本、文件入口</text>
+  <rect x="298" y="14" width="264" height="80" rx="5" class="s-c1"/><text x="312" y="40" class="t-c1">2 初始状态与复位</text><text x="312" y="62" class="t-xs">谁来复位</text><text x="312" y="80" class="t-xs">复位后哪些量必须回到起点</text>
+  <rect x="576" y="14" width="264" height="80" rx="5" class="s-c2"/><text x="590" y="40" class="t-c2">3 机器人与动作空间</text><text x="590" y="62" class="t-xs">允许的指令；明确禁止改物理、</text><text x="590" y="80" class="t-xs">瞬移物体、读验证器、自行重置</text>
+  <rect x="20" y="108" width="264" height="80" rx="5" class="s-box"/><text x="34" y="134" class="t-b">4 给人读的任务说明</text><text x="34" y="156" class="t-xs">像吩咐同事</text><text x="34" y="174" class="t-xs">不是验证器条件的清单</text>
+  <rect x="298" y="108" width="264" height="80" rx="5" class="s-c5"/><text x="312" y="134" class="t-c5">5 验证器</text><text x="312" y="156" class="t-xs">读哪些物理量、何时算成功</text><text x="312" y="174" class="t-xs">至少三个必须失败的例子及判定</text>
+  <rect x="576" y="108" width="264" height="80" rx="5" class="s-box"/><text x="590" y="134" class="t-b">6 难度或任务族</text><text x="590" y="156" class="t-xs">种子阶段可以只有一档</text><text x="590" y="174" class="t-xs">但要写明是哪一档</text>
+  <rect x="20" y="202" width="264" height="80" rx="5" class="s-box"/><text x="34" y="228" class="t-b">7 变体</text><text x="34" y="250" class="t-xs">孪生 / 形近变体 / 随机位姿 / 无</text><text x="34" y="268" class="t-xs">三个词不要混用</text>
+  <rect x="298" y="202" width="264" height="80" rx="5" class="s-c4"/><text x="312" y="228" class="t-c4">8 许可</text><text x="312" y="250" class="t-xs">源视频、第三方资产、引擎组件</text><text x="312" y="268" class="t-xs">内部训练 / 交付 / 转售分别写</text>
+  <rect x="576" y="202" width="264" height="80" rx="5" class="s-hot"/><text x="590" y="228" class="t-hot">9 证据</text><text x="590" y="250" class="t-xs">加载日志、两次复位对照、</text><text x="590" y="268" class="t-xs">验证器在失败例子上的输出</text>
+</svg>
+</div>
+<figcaption><b>图 G-2</b>　单元规格卡。没有的写「无」，不知道的写「待明确」，栏不能省。空表模板在笔记的<a href="/expert-trajectory/sim-data-line-notes/writing.html">「怎么写」页</a>。</figcaption>
+</figure>
+
+<h3>必须项和加分项</h3>
+<p>没有一份行业标准。下表是那份笔记从三套工作自己怎么验收里归纳的；放进「必须」是推断，理由是缺了它，别人就没法重复你的训练或评测。</p>
+<table>
+  <thead><tr><th></th><th>条件</th><th>论文里怎么出现</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="5"><b>必须</b></td><td>能复位到声明的初始状态</td><td>RoboUniverse 要求复位后参考控制器能重放；RoboSimReady 要求静止、可重复加载</td></tr>
+    <tr><td>判分读物理状态，不读截图相似度</td><td>RoboSimReady：房间可以很像，机器人仍然开不了门（3,213 次开门尝试成功 89 次）</td></tr>
+    <tr><td>验证器有必须失败的例子，而且真的判失败</td><td>RoboSimReady 用故意弄坏的资产（没碰撞的桌子、没关节的抽屉、50 kg 的物体）检查评测器；Gym-Anything 审计抓到过「没扫的货架得分更高」</td></tr>
+    <tr><td>动作空间写明</td><td>关节目标、末端位姿，还是像按键一样的高层指令；不写明就不知道训练出来的是什么</td></tr>
+    <tr><td>许可写在单元上</td><td>SimFoundry 源码 Apache 2.0，但可选模型有非商业条款；仓库徽章盖不住权重</td></tr>
+    <tr><td rowspan="4"><b>加分</b></td><td>难度分层</td><td>Gym-Anything 用强弱两档模型拉开梯度：全易或全难都没有训练信号</td></tr>
+    <tr><td>孪生与形近变体</td><td>孪生回答「像不像那一个真实场景」，形近变体回答「换一批还是同一类任务」</td></tr>
+    <tr><td>过程分</td><td>只做评测，二元分够用；要做 RL，没有过程分会难学（回到本章「稀疏和稠密奖励」）</td></tr>
+    <tr><td>测过的仿真—真机关系</td><td>一次真机演示不等于相关系数；对照本章 SIMPLER 的 r = 0.924</td></tr>
+  </tbody>
+</table>
+
+<h3>效果、成本、合规：三道门要分开过</h3>
+<table>
+  <thead><tr><th>门</th><th>要问的</th><th>笔记里最该记住的事实</th></tr></thead>
+  <tbody>
+    <tr><td>效果</td><td>验证器紧不紧；覆盖的是短动作还是真正难的那段</td><td>RoboUniverse 一万多个环境，布料任务几乎不随模型变强而变好，约 80% 的失败发生在已经接触之后：条数覆盖的是短操作的多样性</td></tr>
+    <tr><td>成本</td><td>人时花在哪；生成和训练是不是两种卡</td><td>人还在回路里：RoboSimReady 的专家能修好，RoboUniverse 用 10 位专家核 500 题。NVIDIA 课程页写没有 RT Core 的 A100、H100 不支持 Isaac Sim，所以「有 H100 集群」不等于能渲染 Isaac</td></tr>
+    <tr><td>合规</td><td>源视频、第三方资产、引擎，三道分别能不能</td><td>Isaac Sim 许可 FAQ：内部研发、出售跑出来的数据不需要另买企业版，把带 Kit 的 Isaac Sim 当服务交给第三方才需要。但这只是引擎一道，源视频和资产要另查</td></tr>
+  </tbody>
+</table>
+
+<div class="mine">
+<p>这一节和你在 UE 上的做法几乎一一对应：「必须失败的例子」就是你过门里的「偷懒修法必须判不过」；「判分读物理状态、不读截图」和你「判分看渲染结果、资产层检查只写进报告」看起来方向相反，道理相同：选一个合法做法不会被误杀、错误做法过不去的量。UE 题的「对」定义在画面上，机器人任务的「对」定义在物理上；RoboUniverse 和 Harbor 格式兼容，D 章讲的任务目录可以直接装下一个机器人单元。</p>
+<p>原笔记按「技术现状 → 质量条 → 效果、成本、合规 → 怎么写」组织，最后一页有八份可以直接复制的空表（单元卡、验证器说明、种子批次记录、成本门与合规门……）：<a href="/expert-trajectory/sim-data-line-notes/">仿真数据产线笔记</a>。</p>
+</div>
+
+<h2>sim-to-real：仿真里学会的，真机上还行吗</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 300" role="img" aria-label="sim-to-real 差距和对策">
+  <defs><marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="s-ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect x="10" y="30" width="200" height="230" rx="6" class="s-c3"/>
+  <text x="110" y="56" class="t-c3" text-anchor="middle">仿真</text>
+  <rect x="650" y="30" width="200" height="230" rx="6" class="s-c2"/>
+  <text x="750" y="56" class="t-c2" text-anchor="middle">真机</text>
+  <rect x="250" y="40" width="360" height="56" rx="5" class="s-c4"/>
+  <text x="262" y="62" class="t-c4">动力学 / 接触</text><text x="262" y="84" class="t-s">质量、摩擦、碰撞、柔性物体算得不准</text>
+  <rect x="250" y="110" width="360" height="56" rx="5" class="s-c4"/>
+  <text x="262" y="132" class="t-c4">感知 / 传感器</text><text x="262" y="154" class="t-s">渲染画面和真实相机不一样；深度和力觉有噪声</text>
+  <rect x="250" y="180" width="360" height="56" rx="5" class="s-c4"/>
+  <text x="262" y="202" class="t-c4">执行 / 控制</text><text x="262" y="224" class="t-s">电机响应、延迟、控制频率和仿真里不同</text>
+  <path d="M210,68 L248,68" class="s-line" marker-end="url(#g1)"/><path d="M610,68 L648,68" class="s-line" marker-end="url(#g1)"/>
+  <path d="M210,138 L248,138" class="s-line" marker-end="url(#g1)"/><path d="M610,138 L648,138" class="s-line" marker-end="url(#g1)"/>
+  <path d="M210,208 L248,208" class="s-line" marker-end="url(#g1)"/><path d="M610,208 L648,208" class="s-line" marker-end="url(#g1)"/>
+  <text x="22" y="96" class="t-xs">对策：</text>
+  <text x="22" y="116" class="t-s">· 域随机化</text><text x="22" y="138" class="t-s">· 系统辨识</text><text x="22" y="160" class="t-s">· 执行器建模</text><text x="22" y="182" class="t-s">· 真实场景重建</text><text x="22" y="204" class="t-s">（高斯泼溅等）</text>
+  <text x="662" y="96" class="t-xs">验证：</text>
+  <text x="662" y="116" class="t-s">· 仿真分数和真机</text><text x="662" y="138" class="t-s">分数的相关性</text><text x="662" y="160" class="t-s">· 真机评测</text><text x="662" y="182" class="t-s">（RoboArena 双盲</text><text x="662" y="204" class="t-s">两两比较）</text>
+  <text x="430" y="286" class="t-xs" text-anchor="middle">差距三分法对应综述 Aljalbout 等（arXiv 2510.20808）的前三类；第四类「系统设计」只见搜索摘要。</text>
+</svg>
+</div>
+<figcaption><b>图 G-3</b>　sim-to-real 的三类差距、两侧的对策与验证方式。</figcaption>
+</figure>
+
+<table>
+  <thead><tr><th>技术</th><th>一句话</th><th>来源</th></tr></thead>
+  <tbody>
+    <tr><td>域随机化</td><td>把仿真里的渲染、物理参数随机化到足够宽，让真实世界「只是又一种变化」</td><td><a href="https://arxiv.org/abs/1703.06907">1703.06907</a>；OpenAI 魔方的自动域随机化 <a href="https://arxiv.org/abs/1910.07113">1910.07113</a></td></tr>
+    <tr><td>用真机数据调随机化分布</td><td>拿少量真机 rollout 反过来调仿真参数的分布（SimOpt）</td><td><a href="https://arxiv.org/abs/1810.05687">1810.05687</a></td></tr>
+    <tr><td>系统辨识</td><td>从真机数据估出质量、摩擦、延迟、电机响应，再修仿真；常见做法是主要参数辨识、其余随机化</td><td>Isaac Sim 6.2 自带系统辨识工具；MuJoCo Playground 有 SO-101 的系统辨识任务</td></tr>
+    <tr><td>真实场景搬进仿真</td><td>用高斯泼溅（一种从照片重建场景的表示）替代网格做渲染，让 RGB 策略零样本迁移</td><td>SplatSim <a href="https://arxiv.org/abs/2409.10161">2409.10161</a></td></tr>
+    <tr><td>任务层不用特权信息</td><td>把「硬件接口」和「任务定义」分开，任务里不读仿真器才有的状态，这样同一个任务能直接跑在真机上</td><td>DeepMind 的 reaf-sim 仓库 README</td></tr>
+  </tbody>
+</table>
+<div class="note infer">最后一条对 verifier 设计有直接影响：仿真里的成功判定读的是「特权状态」（物体精确位姿），真机上读不到。所以真机评测只能靠人判、靠视觉模型、或者靠专门布置的传感器。你的 3D 重建任务里「只评相机确实拍到的表面」是同一类思路：判分只用真实可得的信息。</div>
+
+<h2>VLA：数据和评测</h2>
+
+<div class="concept">
+  <div class="term">VLA<em>vision-language-action model</em></div>
+  <div class="k">解决什么</div><div class="v">让一个模型同时看懂画面、听懂指令、输出机器人动作，并借助预训练的视觉语言模型获得常识和泛化。</div>
+  <div class="k">定义</div><div class="v">在视觉语言模型的基础上加一个动作输出头，用机器人示范数据（加上网页图文、人类视频等）训练，输入相机画面和语言指令，输出关节或末端动作。</div>
+  <div class="k">和你的关系</div><div class="v">这是「LLM for physical AI」最直接的一条线：语言模型的能力被接到了机器人的动作空间上。</div>
+</div>
+
+<table>
+  <thead><tr><th>模型</th><th>训练数据</th><th>怎么评</th><th>开放程度</th></tr></thead>
+  <tbody>
+    <tr><td>RT-2（2023）</td><td>视觉语言模型和机器人轨迹、网页问答一起微调</td><td>真机</td><td>闭源</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2310.08864">Open X-Embodiment</a></td><td>22 种机器人、100 多万条轨迹的合集（数据集本身）</td><td>—</td><td>数据开放</td></tr>
+    <tr><td>Octo（2024）</td><td>Open X-Embodiment 里 80 万条</td><td>9 种真机平台</td><td>MIT，2024 年后不再更新</td></tr>
+    <tr><td><a href="https://github.com/openvla/openvla">OpenVLA</a>（2024）</td><td>97 万条真机示范；7B</td><td>真机 + LIBERO</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/Physical-Intelligence/openpi">π0 / π0.5</a>（Physical Intelligence）</td><td>多种机器人的灵巧操作数据，基座在 1 万多小时机器人数据上预训练；π0.5 加了子任务预测、网页数据等混训</td><td>真机（叠衣服、收拾桌子、陌生家庭里打扫）</td><td>openpi 开放权重，Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/NVIDIA/Isaac-GR00T">GR00T N1.7</a>（NVIDIA）</td><td>真机轨迹 + 人类视频 + 合成数据；N1.7 加了 2 万小时第一人称人类视频</td><td>仿真基准（RoboCasa、SimplerEnv、LIBERO）+ 真机</td><td>代码 Apache-2.0，权重 NVIDIA 开放模型许可</td></tr>
+    <tr><td>Gemini Robotics / 2（DeepMind）</td><td>基于 Gemini；2 代支持人形全身控制，约 200 个示例适应新的双臂形态；训练数据未描述</td><td>真机，按技能报成功率</td><td>闭源（规划模型 ER 有 API）</td></tr>
+  </tbody>
+</table>
+<p class="small muted">均来自论文摘要页、官方仓库 README 或官方博客（读原文，部分经子代理的摘要工具转述）。</p>
+
+<h3>RL 在 VLA 里的角色</h3>
+<p>主流 VLA 的主体训练是模仿学习（SFT），RL 是在它之上的「再提升一截」，和 LLM 的路线一样：</p>
+<ul>
+  <li><b>SimpleVLA-RL</b>：在 veRL 上给 VLA 做 RL，在 LIBERO 上达到最好结果。<span class="src"><a href="https://arxiv.org/abs/2509.09674">2509.09674</a><span class="tag paper full">摘要页</span></span>（它的奖励是不是只用成功 0/1，摘要里没说清。）</li>
+  <li><b>「RL 能给 VLA 的泛化带来什么」</b>：实证研究，PPO 比 DPO、GRPO 好；RL 主要提升语义和执行层面的泛化。<span class="src"><a href="https://arxiv.org/abs/2505.19789">2505.19789</a><span class="tag paper full">摘要页</span></span></li>
+  <li><b>VLA-RL</b>：在线 RL，用一个微调过的视觉语言模型当「过程奖励模型」解决奖励稀疏，在 40 个 LIBERO 任务上比最好的微调基线高 4.5%。<span class="src"><a href="https://arxiv.org/abs/2505.18719">2505.18719</a><span class="tag paper full">摘要页</span></span></li>
+  <li><b>π*0.6 / RECAP</b>：真机上的 RL——用价值函数给经验打「优势」标签，混合示范、自己的 rollout 和人的纠正，先离线 RL 预训练再上真机多轮；最难的任务吞吐量翻倍以上、失败率约减半。<span class="src"><a href="https://arxiv.org/abs/2511.14759">2511.14759</a><span class="tag paper full">摘要页</span></span></li>
+</ul>
+<div class="note key">注意 RoboCasa 排行榜上的一个现象：通用 VLA 基线（π0.5 约 16.9、GR00T N1.5 约 23.9）远低于「agent 系统」的提交（最高约 79.5）。这说明在机器人任务上，<b>由 LLM 负责规划和调度、调用底层技能</b>的 agent 架构，已经和端到端 VLA 一起成为被评测的对象。这个数字经子代理的摘要工具读取，未逐项核对。</div>
+
+<h3>数据格式</h3>
+<ul>
+  <li><b>LeRobotDataset v3.0</b>（Hugging Face）：表格数据（状态、动作、时间戳）存成 Parquet 分片，一个文件装很多条；每路相机的视频存成 MP4 分片；<code>meta/</code> 里有 schema、统计、任务表、episode 索引。录制用 <code>lerobot-record</code>，主从臂遥操作。GR00T 和 openpi 都吃这个格式。<span class="src"><a href="https://huggingface.co/docs/lerobot/lerobot-dataset-v3">LeRobot 文档</a><span class="tag doc full">官方·读原文</span></span></li>
+  <li><b>RLDS</b>（Google）：按 episode 存在 TFDS / TFRecord 里，Open X-Embodiment 一系用它。字段细节这次没有核实。</li>
+</ul>
+<div class="mine">
+<p>这和你的轨迹采集是同一类工程问题：多路视频体积大、需要分片和索引、元数据要和帧对齐。你为 UE 轨迹做的「过程数据 / 结构 / 资产身份」三层分离和「大块内容按哈希存一份」，在机器人数据里对应「视频分片 + 表格数据 + 元数据索引」。</p>
+</div>
+
+<h3>采集成本</h3>
+<p>能核实的硬数据只有一条：DROID 数据集用 12 个月、50 名采集员，收集了 7.6 万条轨迹、350 小时、564 个场景。<span class="src"><a href="https://arxiv.org/abs/2403.12945">2403.12945</a><span class="tag paper full">摘要页</span></span> 每小时遥操作数据的价格，搜索摘要里有若干说法，都没有打开原文核实，这里不引用。RoboCasa365 的 600 多小时人类示范加上 1,600 多小时自动生成，说明仿真扩增是放大人类示范的主流办法。</p>
+
+<h2>迁移：你已有的，和要新学的</h2>
+
+<figure class="fig">
+<div class="canvas">
+<svg viewBox="0 0 860 440" role="img" aria-label="能力迁移">
+  <rect x="10" y="20" width="410" height="400" rx="6" class="s-c2"/>
+  <text x="26" y="46" class="t-c2">可以直接用</text>
+  <text x="26" y="78" class="t-b">任务设计</text>
+  <text x="26" y="98" class="t-s">指令 + 起点 + 判分的三件套；题型与旋钮；</text>
+  <text x="26" y="116" class="t-s">从真实工作流里找「有参考、能几何定义」的环节</text>
+  <text x="26" y="148" class="t-b">verifier</text>
+  <text x="26" y="168" class="t-s">几何 / 接触谓词就是状态检查；对照组和入库关卡；</text>
+  <text x="26" y="186" class="t-s">泄题探测；评测与训练奖励分开</text>
+  <text x="26" y="218" class="t-b">放量</text>
+  <text x="26" y="238" class="t-s">资产 × 种子 × 旋钮的放量公式；按资产来源划分</text>
+  <text x="26" y="256" class="t-s">训练和评测；LLM 生成任务 + 代码关卡把关</text>
+  <text x="26" y="288" class="t-b">验收</text>
+  <text x="26" y="308" class="t-s">参考解、什么都不做、可接受和错误变体；代理指标</text>
+  <text x="26" y="326" class="t-s">要先证明跟踪真实指标（judge 一致率 ↔ sim-real 相关）</text>
+  <text x="26" y="358" class="t-b">数据工程</text>
+  <text x="26" y="378" class="t-s">多路视频轨迹的分层存储、哈希去重、元数据对齐；</text>
+  <text x="26" y="396" class="t-s">合规与资产许可审查</text>
+  <rect x="440" y="20" width="410" height="400" rx="6" class="s-c4"/>
+  <text x="456" y="46" class="t-c4">要新学</text>
+  <text x="456" y="78" class="t-b">物理与接触</text>
+  <text x="456" y="98" class="t-s">刚体、软体、摩擦、碰撞模型；仿真器的步长、</text>
+  <text x="456" y="116" class="t-s">求解器选择对结果和速度的影响</text>
+  <text x="456" y="148" class="t-b">控制与动作空间</text>
+  <text x="456" y="168" class="t-s">关节空间 vs 末端空间、控制频率、动作分块；</text>
+  <text x="456" y="186" class="t-s">为什么同一任务换个动作表示难度就变</text>
+  <text x="456" y="218" class="t-b">传感器</text>
+  <text x="456" y="238" class="t-s">相机标定、深度、力觉、触觉；噪声和延迟</text>
+  <text x="456" y="270" class="t-b">真实性差距</text>
+  <text x="456" y="290" class="t-s">域随机化、系统辨识、真机评测怎么组织；</text>
+  <text x="456" y="308" class="t-s">仿真分数和真机分数的相关性怎么测</text>
+  <text x="456" y="340" class="t-b">硬件现实</text>
+  <text x="456" y="360" class="t-s">真机时间贵且慢、会坏、要安全措施；</text>
+  <text x="456" y="378" class="t-s">遥操作采集的人力组织</text>
+  <text x="456" y="404" class="t-xs">这几项的入门读物见 I 章第 5–7 周</text>
+</svg>
+</div>
+<figcaption><b>图 G-4</b>　迁移地图。左边是你在 UE、3D 重建、合作方流程分析里已经练过的能力；右边是机器人方向新增的知识。</figcaption>
+</figure>
+
+<p>再具体一点，把你做过的三件事各自「翻译」成机器人领域的对应物：</p>
+<table>
+  <thead><tr><th>你做过的</th><th>机器人领域的对应物</th><th>迁移时要改的</th></tr></thead>
+  <tbody>
+    <tr><td>UE 破坏题：在正确工程里注入看得见的缺陷，让 agent 修</td><td>在场景里制造「失败起点」（物体倒了、抽屉卡住、东西放错位），让机器人恢复；故障恢复本身就是 VLA 的弱项</td><td>「看得见」从渲染比对变成物理状态谓词；还要证明物理上可恢复</td></tr>
+    <tr><td>3D 配件补全：藏掉一个部件，让 agent 补回</td><td>装配任务：拿掉一个零件，让机器人装回去，判分用位姿误差</td><td>容差从毫米级几何变成接触和力；需要可抓取的物体模型</td></tr>
+    <tr><td>合作方流程分析：哪些环节程序能判</td><td>真实工厂或家庭工作流里，哪些步骤有可计算的成功条件</td><td>访谈对象从制作人员变成产线工程师或操作员</td></tr>
+  </tbody>
+</table>
+<div class="note infer">迁移最快的切入点可能不是「训练 VLA」本身，而是你已经擅长的那一层：<b>为机器人任务做可信的 verifier 和任务生成流水线</b>。LLM 生成任务和奖励的论文很多，但入库关卡（可解性、对照组、泄题检查）普遍做得比你在 UE 上做的松。这是推断，不是调研结论。</div>
+
+<section class="quiz">
+<h2>自测</h2>
+<ol>
+  <li>ManiSkill 的 PickCube 成功判定为什么要加「机器人静止」？在你的 UE 题里，同一个思想对应哪条规则？
+    <details><summary>看答案</summary><div>防止「碰巧路过」被判成功：物体在目标点只是瞬间状态，机器人还在动可能马上把它碰走。要求结果是稳定、交付了的。对应「做对了但没保存算失败」：判分只认存盘后的稳定状态。</div></details></li>
+  <li>SimplerEnv 报告 r = 0.924 的相关系数。它证明了什么、没证明什么？
+    <details><summary>看答案</summary><div>证明了在它测的那几个模型检查点和那几个任务上，仿真成功率的排序和真机成功率的排序高度一致，所以仿真可以用来比较模型。没证明：在别的任务、别的机器人、或者分布外的模型上仍然成立；也没证明仿真成功率的绝对值等于真机成功率。</div></details></li>
+  <li>你要用 LLM 批量生成 1000 个机器人操作任务。借用你在 UE 破坏题上的经验，列出入库前必须自动通过的三道关。
+    <details><summary>看答案</summary><div>（1）起点判不过：初始状态下成功谓词为假；（2）可解：有一个参考策略或运动规划器能在仿真里达到成功（对应参考解判过）；（3）偷懒解判不过：比如只把物体推到附近、不松开夹爪、把物体扔到目标上弹走，这些都应该判失败。另外还可以加泄题检查：成功谓词不能被一个不看任务的平凡策略满足。</div></details></li>
+  <li>有人说「某团队已经用智能体生成了一万个机器人仿真场景，所以产线做成了」。你要追问哪三件事？
+    <details><summary>看答案</summary><div>（1）这一万个是什么单位：环境、场景网格、还是并行环境？能不能复位、动作空间有没有声明？（2）验证器读的是物理状态还是画面，有没有用必须失败的例子证明它会拒绝错的做法？（3）许可三道门：源视频、第三方资产、引擎是否允许内部训练、交付、转售。三件里任何一件答不上，就还只是场景，不是单元。</div></details></li>
+  <li>为什么说「有一个 H100 集群」不等于能跑 Isaac Sim 生成环境？
+    <details><summary>看答案</summary><div>NVIDIA 课程页写明没有 RT Core 的 GPU（例子就是 A100、H100）不支持 Isaac Sim。渲染、生成环境要用带 RT Core 的卡，训练模型可以用 H100，两笔算力要分开算。</div></details></li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>
