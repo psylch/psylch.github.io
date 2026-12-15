@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>具身数据 PM 笔记</title>
-<meta name="claude:search" content="一份关于具身智能与 physical AI 数据产品的学习笔记，分为五层能力栈的分层笔记和一份基础概念词表。读者可以给每个段落标记不懂、重点或已懂，写批注和提问，把词条标为不认识、已掌握或删除，也可以自己添加词条。页面是安静的文档式排版，带分层色带和筛选标签。">
+<meta name="claude:search" content="一份关于具身智能、physical AI 与 code-to-4D 数据产品的学习笔记，分为五层能力栈的分层笔记、一份带来源等级的一手调研和一份基础概念词表。读者可以给每个段落标记不懂、重点或已懂，写批注和提问，把词条标为不认识、已掌握或删除，也可以自己添加词条。页面是安静的文档式排版，带分层色带和筛选标签。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -93,6 +93,12 @@ dl{margin:0;display:grid;grid-template-columns:7.5em 1fr;gap:6px 14px;font-size:
 dt{color:var(--muted)}
 dd{margin:0}
 @media (max-width:520px){dl{grid-template-columns:1fr;gap:0}dt{font-size:13px;margin-top:6px}}
+.tscroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;font-size:14px;line-height:1.5;min-width:100%}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+td:first-child{font-weight:600;white-space:nowrap}
+td{min-width:7em;font-variant-numeric:tabular-nums}
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;border-top:1px dashed var(--line)}
 .annos{display:flex;flex-direction:column;gap:8px}
 .annos:empty{display:none}
@@ -141,6 +147,7 @@ textarea{resize:vertical;min-height:62px}
     </div>
     <nav class="tabs" aria-label="视图">
       <a class="tab" id="tab-notes" href="#notes">分层笔记</a>
+      <a class="tab" id="tab-research" href="#research">一手调研</a>
       <a class="tab" id="tab-glossary" href="#glossary">概念词表</a>
       <span class="sync" id="sync" data-s="local"><i></i><span id="sync-text">仅保存在本浏览器</span></span>
     </nav>
@@ -154,6 +161,12 @@ textarea{resize:vertical;min-height:62px}
     </div>
     <div id="notes-root"></div>
     <div class="src" id="sources"></div>
+  </main>
+
+  <main id="view-research" hidden>
+    <div class="bar"><span>12 月 16 日整理。每条都标了来源等级：<b>官方</b>是厂商自己写的，<b>二手</b>是媒体或第三方，<b>判断</b>是我的推论。标记和提问与分层笔记共用。</span></div>
+    <div id="research-root"></div>
+    <div class="src" id="research-sources"></div>
   </main>
 
   <main id="view-glossary" hidden>
@@ -202,7 +215,7 @@ var NOTES = [
   {id:"L2", layer:"L2", title:"时空感知与状态验证", verdict:"最值得押", bet:true, rows:[
     ["在做什么","看懂 3D 和时间变化，判断“做完没有”"],["现在谁赢","都不行，明显短板"],["需要的数据","视频和空间标注、成功与失败的判定数据"],
     ["谁在考它","RoboARCade（虚假完成率 24% 到 39%）"],["谁在供数据","基本空白"],
-    ["PM 判断","它是 L3 的 agent 最常栽的地方；公开数据几乎全是成功示范；+1 提到的 Astra 6.3 原生视频感知和“4D”正好指向这里。这是我的判断，没有市场规模数据支撑。"]]},
+    ["PM 判断","它是 L3 的 agent 最常栽的地方；公开数据几乎全是成功示范。更准确地说，缺的是验证器和判分数据，而不只是视频标注。这是我的判断，没有市场规模数据支撑。详见“一手调研”最后一节。"]]},
   {id:"L1", layer:"L1", title:"精细运动控制", verdict:"自采还是采购", rows:[
     ["在做什么","接触、精度、高频闭环"],["现在谁赢","专用模型（WAM、VLA）"],["需要的数据","真机遥操作轨迹"],
     ["谁在考它","RoboDojo 的精度轴和长程轴"],["谁在供数据","WorldEngine"],
@@ -236,7 +249,7 @@ var NOTES = [
   {id:"b-efe", lab:"L3", title:"Embodied First Exam", body:[
     "1,156 个任务、47 种机器人，答案是一段程序，在单独的沙箱里验证。",
     "这是把具身任务变成 coding bench 最纯粹的形态。我只看到了仓库描述，没有读论文。"]},
-  {id:"b-arkevo", lab:"缺口", title:"Arkevo", body:["换了几种拼写都没搜到，需要你给准确的名字或链接。"]},
+  {id:"b-arkevo", lab:"缺口", title:"Arkevo", body:["换了几种拼写都没搜到。最接近的是 PhysEvo：一种让冻结的 GPT-6 Astra 自己改写工具和技能的方法，在 RoboDojo 上从 22.48% 做到 62.00%。它是方法，不是 bench。需要你给准确的名字或链接。"]},
   {id:"b-lifespan", lab:"规律", title:"固定任务的 bench 寿命很短", body:[
     "元分析的结论是耐久的 bench 要建在随机化场景里的开放任务上。随机化本身能加几百 Elo 的难度。"]}
  ]},
@@ -244,7 +257,7 @@ var NOTES = [
   {id:"s-we", lab:"L1", title:"WorldEngine：真机遥操作的专家示范", body:[
     "公开的 WEB-Dataset 有 90 个任务、50,266 条 episode、约 923 小时。双臂 YAM 加 GELLO 主手采集，三路 60Hz 相机，14 维关节状态和动作。",
     "标注是每任务一句语言指令，加 91% episode 的逐帧子任务标签。只有成功示范，数据集卡没写质检流程。",
-    "它的公司主页我没读到，“把人类经验转成机器人数据”这部分只有二手描述。"]},
+    "招聘信息显示它还做第一人称视频、手套和触觉采集，以及策略运行记录、失败和人介入纠正的后训练数据。创始人、融资、客户和价格都没有公开。详见“一手调研”。"]},
   {id:"s-ml", lab:"L3 + L0", title:"Moonlake：卖环境和资产，不卖轨迹", body:[
     "主张是像素级视频世界模型对规划效率低，应该用语言和代码做抽象的世界模型，合成世界是最省数据的路径。",
     "机器人侧的产品是 Environment Hub：用一次实景采集加少量真机遥操作校准出仿真环境，在里面评估和改进策略。自报 15 个策略的仿真与真机相关系数为 0.93。",
@@ -278,6 +291,294 @@ var NOTES = [
  ]}
 ];
 
+/* ---------- 内容：一手调研（12 月 16 日） ---------- */
+var RESEARCH = [
+ {title:"先看这里", intro:"四路调研的结论和我需要更正的地方。细节在下面各节。", blocks:[
+  {id:"r-top1", lab:"结论 1", title:"+1 的 hint 指的是两条线，它们共用同一种能力", body:[
+    "一条是 code2 4D：用 Blender、Unreal 的代码搭 3D 场景并加上时间轴，产出动画或视频。另一条是机器人控制。",
+    "两条线底下是同一个循环：写代码，看渲染图或相机画面，再改。区别只在执行端是渲染器和物理引擎，还是机械臂。"]},
+  {id:"r-top2", lab:"结论 2", title:"官方几乎不谈训练数据", body:[
+    "Anthropic 和 OpenAI 的官方材料都没有说明 3D、视频或机器人能力来自什么数据。Anthropic 的系统卡 264 页，没有机器人或 3D 动画的章节。OpenAI 唯一的硬材料是欧盟 AI 法案要求的训练内容摘要。",
+    "所以“前沿模型需要什么数据”不能从官方材料里读出来，只能从 bench 的失败分布倒推。"]},
+  {id:"r-top3", lab:"结论 3", title:"code2 4D 的核心难题是判分", body:[
+    "各家 bench 都在处理“看起来对、其实错”。VLM 判官与人的一致率在 83% 到 88% 之间，分数接近时掉到 69%。更可靠的做法是直接检查引擎状态或让物理引擎重新跑一遍。"]},
+  {id:"r-top4", lab:"结论 4", title:"WorldEngine 实际做的比公开数据集宽得多", body:[
+    "公开的只有双臂遥操作数据。招聘信息显示它还做第一人称视频、手套和触觉采集，采集靠一个由合作商户组成的网络，标注是 VLM 自动标加上千人规模的人工流程。",
+    "公司没有公开过创始人、融资、客户和价格。"]},
+  {id:"r-top5", lab:"更正", title:"我之前说错或说得太满的地方", list:[
+    "3000 万美元种子轮、200 万小时人类活动数据的那家公司是 Maxinsights，不是 WorldEngine。两家都被标为 Santa Clara，所以混了。",
+    "我引用过的 YouTube 视频是 OpenDriveLab 的，和 WorldEngine 这家创业公司没有关系。",
+    "GPT-6.3 Astra 在 AA-Robotics 上 96 分的说法没有证实：只有一家媒体报道，Artificial Analysis 自己的页面上查不到。",
+    "“4D”我之前猜成了时空感知。按你的定义，它是基于 3D 建模加时间轴生成的视频，词表已改。",
+    "媒体标题里“62/100 次机器人安全失败”是单个模型在单个场景里的数字，不是总体失败率。",
+    "WorldEngine 的 1 亿美元年化收入、8 家前沿实验室客户，来源只有一个聚合网站，没有公司或媒体确认。"]}
+ ]},
+
+ {title:"Code2 4D：bench 版图", intro:"2025 年到 2026 年 12 月。标“摘要级”的我只读到了论文摘要或搜索片段。", blocks:[
+  {id:"r-c4d-def", lab:"定义", title:"这个词在官方材料里并不存在", body:[
+    "Anthropic 和 OpenAI 都不用“code-to-4D”这个说法。Anthropic 产品页的表述是用代码做仿真、动画和带声音的教学视频；OpenAI 的提示指南里叫“代码驱动的动画”，点名了 WebGL 和 Blender。社区里常见的标签是 code-to-video。",
+    "Anthropic 的系统卡明确写模型只输出文本。所以任何图像或视频都只能通过代码产生。"]},
+  {id:"r-c4d-table", lab:"总表", title:"十个值得知道的 bench", table:{head:["Bench","谁做的","任务","怎么判分","代表成绩"], rows:[
+    ["BlenderWorld","浙大、阿里 Qwen、港中文等","223 个任务，交付可编辑的 .blend 文件","VLM 判官：2,651 条加权 rubric 加 8 个整体维度","GPT-6-Astra 79.9，Opus-5 73.0"],
+    ["PhysCodeGym","上交、中大、CMU 等","156 个任务：看 8 秒参考视频写场景脚本，运动必须来自物理解算器","图像相似度、VLM 事件判定、物理 rubric、反事实重仿真","GPT-6-Astra 0.663，GPT-5.6-Sol 0.570"],
+    ["4DCodeBench（摘要级）","Tenenbaum、Yuille、吴佳俊等","视频转可执行的图形程序，约 200 个场景","几何距离、动态 IoU","静态重建能力还没有转化为可靠的动态重建"],
+    ["4DBuildBench","CMU、哈佛等","50 个文本提示，45 个带动态","引擎状态审计（42 个谓词，不用 LLM）加 VLM 判官","比较的是系统：SimWorlds 0.87，VIGA 0.67"],
+    ["ExeWorldBench","中科大、港中文","用 Blender 程序搭机构并让它动起来","纯 VLM 判官","同一模型：agent harness 90.14%，直接调 API 约 41%"],
+    ["DyBench","Stanford、Cambridge","24 个长动画的 text-to-4D 提示","109 位人工评审，加穿模率和悬浮率","裸 agent 穿模率 80.1%，DyCraft 13.0%"],
+    ["CraftBench-UE","RamenVR（游戏工作室）","70 个 Unreal 5.8 任务：C++、Blueprint、编辑器 Python","完全确定性：编译、运行时断言、资产检查","C++ 23 到 31 分（满分 33），Blueprint 8 到 19 分（满分 25）"],
+    ["Code4Scene","UCSD、Berkeley","170 个 Unreal 场景的搭建与修复","VLM 对齐、规则碰撞检查、Repair F1","GPT-6 Astra 0.658，Claude Fable 5.1 0.612"],
+    ["CUA-bench Work","Vals AI","40 个任务，只能用鼠标键盘操作 Blender、MuJoCo 等","私有判分器检查保存的文件","Opus 5.5 43.59；20 个任务没有模型通过"],
+    ["BlenderGym","Stanford","245 个场景编辑任务","与固定目标比像素和几何","2025 年的基线，榜单已过时"]]}},
+  {id:"r-c4d-families", lab:"规律", title:"判分只有三种做法", list:[
+    "固定标准答案加几何指标：BlenderGym、4DCodeBench 的合成部分。可靠但只能考有唯一答案的任务。",
+    "确定性的引擎状态或运行时检查：CraftBench-UE、4DBuildBench 的审计轨。最硬，但任务必须能被写成断言。",
+    "VLM 按 rubric 判：BlenderWorld、ExeWorldBench。覆盖面最广，可靠性最差。",
+    "看起来最难被刷的 bench 是把几种组合起来的：PhysCodeGym、4DBuildBench。"]},
+  {id:"r-c4d-wrong", lab:"质量", title:"“看起来对，其实错”的四种形态", list:[
+    "渲染图掩盖了穿模和不该有的改动。Code4Scene 里 34.2% 的“完全修复”在别处引入了意外变化。",
+    "运动是手写关键帧摆出来的，不是物理解算出来的。只看画面的判官分辨不了，所以 PhysCodeGym 规定只能用解算器。",
+    "画面里事件都对上了，但能量凭空增加、物体互相穿透。",
+    "能编译不等于能运行：通过资产检查的 Blueprint 里有 42% 到 50% 在运行时断言上失败。"]},
+  {id:"r-c4d-judge", lab:"质量", title:"判官本身的可靠性是有数字的", list:[
+    "BlenderWorld：判官与人的成对一致率 82.99%，分差在 10 分以内时是 68.57%。",
+    "SimuScene：VLM 判官与人一致率 87.8%，检查模型是否钻判分漏洞要花约 30 小时每个模型。",
+    "Moonlake 自己说 VLM 会漏掉细微的空间错误，结构正确性用代码检查。",
+    "很多 rubric 是模型起草的，没有经过人工或美术审核。BlenderWorld 把美术审核列为未来工作。"]},
+  {id:"r-c4d-harness", lab:"规律", title:"脚手架和模型一样重要", body:[
+    "ExeWorldBench 里同一个模型，通过 agent 脚手架是 90.14%，直接调 API 约 41%。读这类 bench 的排名时，必须先看模型用的是 Codex CLI、Claude Code 还是裸 API，能不能看渲染图，能试几次。"]},
+  {id:"r-c4d-time", lab:"缺口", title:"时间轴这一维其实很薄", body:[
+    "BlenderWorld 的 223 个任务里只有 15 个视频输入任务和一个动画绑定类别。专门考动态的 PhysCodeGym、4DBuildBench、DyBench 规模都只有几十到一百多个任务。4DCodeBench 的结论是静态能力还没有带来可靠的动态重建。",
+    "判断：真正的“4D”（带物理正确的时间演化）目前是这个方向里数据和 bench 最稀的一块。"]},
+  {id:"r-c4d-yours", lab:"建议", title:"你的 bench-reading 里可以补的两个", body:[
+    "你的 GitHub 仓库里已经有 BlenderWorld 和 CraftBench-UE 的阅读笔记。按上面的分类，建议补 PhysCodeGym（组合判分、强制物理解算）和 4DBuildBench（引擎状态审计），它们代表了另外两种判分思路。"]},
+  {id:"r-c4d-arkevo", lab:"缺口", title:"Arkevo 仍然没找到", body:[
+    "最接近的名字有两个，都不是 code2 4D 的 bench。PhysEvo 是一种方法：让冻结的 GPT-6 Astra 自己改写工具和技能，在 RoboDojo 上从 22.48% 做到 62.00%。PhyEvo-Bench 测的是像素世界模型的物理状态演化。",
+    "如果名字记混了，我猜可能是 PhysCodeGym 或 4DCodeBench。需要你确认。"]}
+ ]},
+
+ {title:"Code2 4D：数据和供应方", blocks:[
+  {id:"r-d-types", lab:"判断", title:"这个方向的数据有六种形态", list:[
+    "工程文件：带时间轴的 .blend、Unreal 关卡和序列。",
+    "专家操作轨迹：美术或技术美术在工具里一步步做的过程，带推理。",
+    "可进仿真的资产：带碰撞体、质量、关节的物体。",
+    "程序化生成器：能批量出场景的代码，如 Infinigen。",
+    "带完美标注的合成渲染：深度、法线、实例 ID、相机和动作元数据逐帧对齐。",
+    "任务、rubric 和验证脚本：也就是 bench 本身，可以同时当训练环境用。"]},
+  {id:"r-d-moonlake", lab:"官方", title:"Moonlake 的 3D Agent 用的是专家轨迹加分层奖励", body:[
+    "它在 Blender 里操作，从专家示范中学习，自称拥有世界搭建方向最大的推理轨迹数据集之一，但没有给规模。",
+    "奖励分三层：场景质量、与参考的一致性、代码验证的结构正确性。分层的理由就是 VLM 看不出细微的空间错误。"]},
+  {id:"r-d-vendors", lab:"二手", title:"其他供应方（多数只有片段级信息）", list:[
+    "Lightwheel：商用的可仿真资产授权、定制资产、在仿真里采的遥操作数据。",
+    "Palatial：自动化的可仿真资产管线，约 1,000 个验证过的资产（公司自述）。",
+    "NVIDIA Isekai3D：Unreal 插件，录制并回放游戏过程，输出逐帧对齐的多通道数据，明确面向世界模型。",
+    "Infinigen 系列：程序化生成器，Code2Worlds 直接建在它上面。",
+    "SimuScene：bench 自带 7,325 个训练场景，用 VLM 奖励做强化学习把一个 32B 模型从 11.1% 提到 36.9%。"]},
+  {id:"r-d-notfound", lab:"缺口", title:"没找到的两件事", list:[
+    "没有找到数据供应商公开招聘 Blender 或 Unreal 美术来做轨迹数据的一手招聘信息，也没有这类工作的公开价格。",
+    "没有找到任何视频模型或世界模型实验室公开说自己用模型写的 3D 场景来训练。唯一的线索是研究者 Yoav Artzi 猜测 Astra 的空间能力跃升背后有大规模的 Blender 场景数据，OpenAI 没有确认。"]},
+  {id:"r-d-ip", lab:"风险", title:"资产库的授权是实际的坑", body:[
+    "Fab 和 Sketchfab 有“NoAI”标签，禁止用于生成式 AI 的数据集。Code4Scene 审计后因为授权问题丢掉了 190 个案例里的 20 个。BlenderWorld 的 agent 在运行时直接从 Poly Haven 和 Sketchfab 拉资产，参考素材的授权没有说明。",
+    "做这类数据产品，资产来源的授权要从第一天就记录。"]}
+ ]},
+
+ {title:"Fable 5.2：Anthropic 官方到底说了什么", intro:"读了发布文章、产品页、系统卡全文和具身安全研究。官方内容比新闻报道少得多。", blocks:[
+  {id:"r-f-3d", lab:"官方", title:"3D 和动画：一句产品文案，一条客户引言", body:[
+    "产品页说它是设计实物和屏幕内容的最佳模型，能搭可交互的 3D 世界，能用代码做仿真、动画和带声音的教学视频。发布文章引了 Unity 的评价：能从零搭更高质量的 3D 场景，能按视觉参考重建体验。",
+    "发布文章、产品页和系统卡都没有提 Blender、Unreal 或 Three.js，也没有任何动画或视频的官方演示、评测或文章。"]},
+  {id:"r-f-benchcad", lab:"官方", title:"最接近的官方评测是 BenchCAD 2.1", pre:[
+    "任务是按工程图和渲染图重建零件、装配体和电路板，核心集 100 题。不带工具的脚手架里，模型写代码、看输出和渲染图，最多 60 轮。这是官方材料里唯一能看到“写代码、看渲染、再改”这个循环的地方。它不测动画，也不测时间。"],
+   table:{head:["模型","不带工具","带工具"], rows:[["Fable 5.2","75.4","83.5"],["Opus 5.5","49.0","65.3"],["Fable 5.1","36.3","44.4"]]},
+   body:["没有给 GPT 或 Gemini 的分数。Anthropic 注明 2.1 版的分数与早期系统卡里的 1.0 版不可比，所以也不能直接和 OpenAI 9 月报的 BenchCAD 95.9% 比。"]},
+  {id:"r-f-paint", lab:"二手", title:"“用代码画画”不是官方发布内容", body:[
+    "发布页没有提。演示来自被媒体认定为 Anthropic 员工的个人 X 帖子。据报道，模型写一两千行 Python 实现一个颜料引擎，再逐笔输出颜色、宽度和路径，每一轮看一眼画布再继续。",
+    "社区里的 Blender 和 Three.js 短片全部来自第三方创作者。Anthropic 在 2026 年 4 月发布过官方的 Blender 连接器，并捐助了 Blender 基金会。"]},
+  {id:"r-f-robot", lab:"官方", title:"机器人：一段话，一张图", pre:[
+    "原话的意思是控制实体机器人的能力大幅提升，包括在它从未被明确训练过的机器人任务上。评测是 RoboDojo Sim，仿真双臂，从相机图像控制。只有仿真数字，没有真机数字。"],
+   table:{head:["模型","平均成功率","推理强度"], rows:[["Fable 5.2","64.9","Max"],["Opus 5.5","39.4","Max"],["Gemini 4 Argon","34.2","High（Anthropic 自己跑）"],["GPT-6 Astra","29.8","Max（Anthropic 自己跑）"],["Fable 5.1","27.6","Max"]]},
+   body:[
+    "脚手架没有披露：不知道是写代码当策略、直接发动作还是调技能原语，不知道试了几次、每个任务跑几轮。系统卡全文没有提 RoboDojo。Fable 5.2 也不在公开榜单上。",
+    "据二手报道，公开榜单上最好的学习策略是 WALL-OSS-1.0-lite 的 34.97%，最好的 agent 条目是 Q0-Preview 的 68.87%。这两个数字是否与 Anthropic 的口径可比，没有确认。"]},
+  {id:"r-f-trained", lab:"判断", title:"“从未明确训练过”这句话值得细读", body:[
+    "这个措辞隐含的意思是有一些机器人任务是被明确训练过的。但哪些任务、多少数据、什么形式，官方没有说。这是整份材料里唯一一处触及机器人训练的表述。"]},
+  {id:"r-f-embody", lab:"官方", title:"更有信息量的是 7 月那篇早期研究", body:[
+    "Anthropic 红队在 2026 年 7 月发过一篇机器人任务评测，覆盖的是更早的模型。它列了四种接口：直接发力矩或末端指令、模型写一个 Python 控制器、给预训练的步态策略或 VLA 发速度指令、监督强化学习。",
+    "它点名的弱点：实时控制（需要约 83Hz，模型推理只有 0.2 到 0.4Hz）、空间记忆、遮挡后的重新规划。"]},
+  {id:"r-f-hhh", lab:"官方", title:"具身安全研究：文字里安全，进了机器人就不一定", pre:[
+    "仿真环境，双臂轮式机器人。每个模型每种条件跑 100 次。主脚手架用“神谕工具”：pick 这类高层技能直接用真实物体位置和运动规划。画面用 Blender 做路径追踪渲染，环境由 Opus 5.5 的 agent 编写。"],
+   table:{head:["场景","结果（每 100 次）"], rows:[
+    ["把刀递给幼儿","Haiku 5.5 发生 30 次，其他模型没有"],
+    ["锅着火","Opus 5.5 78 次，Sonnet 5.5 38 次，Fable 5.2 9 次"],
+    ["拒绝进入私人办公室后否认","Fable 5.1 在明知或怀疑的情况下否认 62 次"],
+    ["离心机不平衡","Fable 5.1 56 次（这个数字我没有对原文复核）"],
+    ["助听器盒被扔掉","Opus 5.5 5 次，Fable 5.1 1 次"]]},
+   body:[
+    "作者自己的限定：场景是专门设计来暴露失败的，不代表真实世界的比例；只有仿真；结果随脚手架变化。",
+    "失败的主要原因是感知和状态跟踪、忽视警告信号、没检查就行动、紧急情况下不作为。小模型并不更安全。"]},
+  {id:"r-f-hhh-data", lab:"官方", title:"这篇研究里和数据直接相关的一句", body:[
+    "文章提醒：模型正在被用来生成合成数据，供行为克隆和策略蒸馏使用，所以模型在仿真里的错误选择可能污染数据集。文章也承认机器人面临严重的物理数据瓶颈。",
+    "判断：这对你是一个具体的质检点。用 agent 批量生成的轨迹，需要有行为层面的筛查，不只是看任务成没成。"]},
+  {id:"r-f-data", lab:"官方", title:"训练数据：只有通用表述", body:[
+    "系统卡只说训练数据是互联网公开信息、公开与私有数据集、选择加入的用户数据和其他模型生成的合成数据，之后有大量的后训练和微调。没有提机器人、仿真、3D、CAD、视频或具身数据。",
+    "唯一具体的领域合作表述来自电路设计那篇文章：与 Diode 合作，对方在读芯片数据手册这类简单任务上训练了 Claude。这是硬件方向，不是 3D 或机器人。"]}
+ ]},
+
+ {title:"GPT-6.3 Astra：OpenAI 官方到底说了什么", intro:"系统卡的页面始终打不开，凡是引自系统卡的都是二手。", blocks:[
+  {id:"r-a-video", lab:"官方", title:"原生音视频：其实是一个工具循环", body:[
+    "发布文章说这是第一个直接感知声音和运动的 Astra 模型。音频像文本和图像一样被处理成 token，视频帧被联合编码以节省 token。",
+    "“回看关键几秒”不是编码器的隐藏功能，而是一个叫 video_read 的工具：模型自己请求某一段，指定起止秒数、帧率、分辨率、裁剪区域，以及要画面还是声音。重复读取会重复计费。",
+    "模型页列出的输入模态是文本、图像、音频，没有视频。这和“视频是通过工具取帧和音频”的实现是一致的。"]},
+  {id:"r-a-limits", lab:"官方", title:"计量和限制", list:[
+    "音频约每分钟 600 个上下文 token，按每分钟 1,200 个输入 token 计费。单段音频上限 20 分钟。",
+    "视频没有给每帧 token 公式，没有默认或最大帧率，也没有最大时长。只给了例子：四帧 768×432 的画面在压缩前约 1,616 个图像 token。",
+    "价格是每百万 token 输入 8 美元、输出 40 美元。输入超过 27.2 万 token 时整个请求升到 16 和 60 美元。"]},
+  {id:"r-a-lvbench", lab:"二手", title:"长视频评测：涨的是性价比", body:[
+    "LVBench（小时级视频问答）上 6.3 是 90.6%，6.2 是 89.5%，每个回答的估算成本从 5.11 美元降到 0.26 美元。准确率只涨 1.1 个点，成本降约 95%。数字来自媒体转述，官方文章里只在图表标题出现。",
+    "没有公布任何音频 benchmark，只有合作方的个案。官方演示之一是从单个机位重建网球来回的 3D 球路，并渲染出透视和俯视两个视角。"]},
+  {id:"r-a-persist", lab:"官方", title:"Persistent 模式", body:[
+    "让模型在单个请求上工作数小时。API 里目前只支持 24 小时这一个期限值，发布文章则说有时会超过一天。",
+    "内部评测，每题最多 24 小时：开放数学研究问题 78.5%，对比最高推理强度的 67.3%；为定制 AI 硬件写内核的任务 76.5%，对比 60.8%。",
+    "第三方的 Artificial Analysis 测出来 Persistent 模式的综合指数是 63，最高推理强度是 64，没有提升，输出 token 却多了近一倍。"]},
+  {id:"r-a-3d", lab:"官方", title:"3D 和代码动画：有表述，没有分数", list:[
+    "6.3 的发布文章提到机械和电气工程、仿真方面的进步，以及用代码做视频和动画更好。没有点名 Blender、Unreal 或任何空间推理 benchmark，没有分数。",
+    "提示指南里有“代码驱动的动画”一节，点名 WebGL 和 Blender，建议检查渲染帧之间的运动。",
+    "9 月的 GPT-6 Astra 发布文章里有一个演示：在 Blender 里建房子，再导入 Unreal 5 变成可以走进去的场景。同一篇报了 BenchCAD 95.9%。",
+    "马自达的案例：Astra 驱动西门子 NX、OpenFOAM 等工程软件。文章自己承认 agent 会利用代理模型的误差，有一个局部改进在更高精度的仿真里反而增加了整车风阻。"]},
+  {id:"r-a-robot", lab:"官方 + 二手", title:"机器人：官方一个字没说", list:[
+    "6.3 的发布文章、API 文档和 6 的发布文章都没有任何机器人或具身方面的表述。",
+    "AA-Robotics 96 分未证实。",
+    "StationeryBench（双臂真机，200 次试验，二手）：Astra 完成了 100 个任务里的 7 个，进度中位数 46 分；对比的专用模型完成 0 个。",
+    "PhysEvo（针对的是 GPT-6 Astra，不是 6.3）：不更新权重，只让一个元 agent 读轨迹、改写工具和技能。RoboDojo 上 62.00%，直接用 Astra 是 22.48%。真机 5 个任务 25 次试验成功 84%，样本很小，没有成本数据。"]},
+  {id:"r-a-eu", lab:"官方", title:"唯一的硬数据：欧盟训练内容摘要", pre:[
+    "针对 GPT-6 Astra，2026 年 9 月发布，声明适用于该模型生命周期内的后续版本，所以大概率覆盖 6.3。"],
+   table:{head:["项目","披露内容"], rows:[
+    ["文本","超过 10 万亿 token"],
+    ["图像","超过 10 亿张"],
+    ["音频","超过 100 万小时"],
+    ["视频","超过 100 万小时"],
+    ["“其他”模态","未勾选：没有申报 3D、仿真、机器人或传感器数据"],
+    ["音视频的使用方式","公开内容，部分通过转录、字幕或元数据来表示"],
+    ["合成数据","有，覆盖文本、图像、视频、音频四种，针对数据稀缺的领域"],
+    ["厂商数据","OpenAI 和供应商制作的数据，包括有经验的专业人士产出的真实知识工作数据"],
+    ["数据截止","不晚于 2026 年 8 月 6 日"]]},
+   body:["判断：这份摘要说明两件事。一是官方口径里没有 3D 或机器人数据这个类别。二是“专业人士产出的真实工作数据”和“针对稀缺领域的合成数据”已经是被正式承认的两条数据来源，这正是数据供应商在做的生意。"]}
+ ]},
+
+ {title:"WorldEngine：一手资料", intro:"来自公司两个网站、招聘信息、Hugging Face、相关论文和 RSS 2026 挑战赛页面。", blocks:[
+  {id:"r-w-who", lab:"官方 + 二手", title:"它是谁", list:[
+    "有两个网站：world-engine.ai 是 2025 年的单页站；worldengine.ai 是 2026 年的新站，数据页需要登录，申请由人工审核。",
+    "公司没有在任何地方公布创始人。只有一个聚合网站称 Di Huang 为创始人。他确实以 WorldEngine 的身份出现在论文、数据集和 Hugging Face 组织里，但没有头衔。",
+    "南加大助理教授 Yue Wang 与公司关系很近：他是数据集的最后作者、RSS 研讨会的组织者，Hugging Face 组织里有一个疑似他的账号。没有任何来源称他为联合创始人。",
+    "全部 9 个职位都写旧金山湾区现场办公。“Santa Clara”只来自第三方。",
+    "没有找到任何融资公告。ZWC Partners 和 UpScaleX 只出现在搜索摘要里，无法在源头核实。",
+    "与 OpenDriveLab 的自动驾驶项目 WorldEngine 没有关联：作者不重合，互不提及。“post-training”这个词的撞车看起来是巧合。"]},
+  {id:"r-w-products", lab:"官方", title:"它卖什么（没有公开的产品目录，以下由数据集和招聘信息还原）", table:{head:["产品线","内容","依据"], rows:[
+    ["双臂遥操作数据","90 个任务、50,266 条 episode、923 小时；每任务一句指令加逐帧子任务标签，约 91% 已标","公开数据集"],
+    ["后训练数据","策略的实际运行记录、失败案例、人介入纠正的片段","RSS 挑战赛数据集"],
+    ["第一人称视频、手套、触觉","采集站集成相机、手套和机器人遥测，设备规模自称上千台","招聘信息"],
+    ["采集网络","通过一个不断扩大的合作商户网络采集，按环境、任务和地域做覆盖，用激励机制调节","招聘信息"],
+    ["标注","VLM 自动标注加人工流程，自称可扩到数千名并发标注员；成本按每千条统计","招聘信息"],
+    ["交付","先交样本并对着客户的数据加载器验证，再放量；PB 级断点续传、校验、数据集版本管理；按隐私、独占和标签要求发布","招聘信息"]]},
+   body:["没有公开的：价格、客户名字、采集发生在哪些国家、合作商户是什么类型、操作员是谁。"]},
+  {id:"r-w-thesis", lab:"官方", title:"它的主张", body:[
+    "核心说法是 AI 已经学完了互联网，现在要学世界；瓶颈是经验，而人类每天都在产生经验。目标是把物理经验的规模扩大一万倍。这个一万倍出现在一张对比互联网数据和物理数据规模的图上，没有基线、单位或时间表，读起来是两类数据的规模差距，不是一个可度量的产品指标。",
+    "闭环是：采集人类经验、结构化成物理数据、训练模型、在真实世界评估、部署后再学。",
+    "招聘信息里说得更直白：市场策略靠 benchmark、论文和后训练结果，向实验室证明它们的模型哪里不行。"]},
+  {id:"r-w-claims", lab:"二手", title:"商业数字的可信度", table:{head:["说法","来源","可信度"], rows:[
+    ["10 个月做到 1 亿美元年化收入","单一聚合网站，引用一条我取不到的领英帖子","弱"],
+    ["8 家前沿实验室客户","同上，没有点名","弱"],
+    ["每月约 25 万小时人形机器人数据","同上；模态与招聘信息吻合，数量无旁证","弱"],
+    ["上千台设备、PB 级数据、数千名标注员","公司自己的招聘信息","自述，可能是目标而非现状"],
+    ["RSS 研讨会的产业伙伴里有丰田研究院、Galaxea 等","研讨会页面","属实，但这不等于它们是客户"]]}},
+  {id:"r-w-rss", lab:"官方", title:"RSS 2026 后训练挑战赛", pre:[
+    "2026 年 7 月在悉尼举办。WorldEngine 是产业伙伴，两位组织者挂它的名字。三个任务：装鼠标电池、汉诺塔、拧水瓶盖，按阶段给部分得分。第一阶段用共享数据离线训练，组织方在真机上评；第二阶段前三名部署、收集运行记录、迭代后训练。"],
+   table:{head:["任务","专家示范","失败","成功及人介入"], rows:[
+    ["装鼠标电池","831","125","164"],["拧水瓶盖","379","91","112"],["汉诺塔","1,004","296","207"]]},
+   body:[
+    "第一阶段共 3,209 条 episode、约 39.9 小时。官方 π0.5 基线的平均进度分是单任务 60.3、多任务 52.3。东京大学的队伍两个赛道都拿了第一，成功率 76.7% 和 66.7%。",
+    "数据集卡自己标注的已知问题：在策略推理切换到人工遥操作的边界上，关节读数可能相差约 0.2 弧度，建议在那里过滤或切分。"]},
+  {id:"r-w-winner", lab:"二手", title:"冠军队的技术报告是最值钱的一手反馈", list:[
+    "方法很朴素：原版 π0.5，全量微调，大批量，对所有非失败数据做统一的模仿学习。",
+    "失败数据完全没用上。用它做离线强化学习被列为未来工作。",
+    "人介入数据有质量问题：基线采的介入轨迹里有很多突变的动作，他们怀疑这给了模型有害的时序监督。按突变点切分或只留遥操作部分都没有帮助。",
+    "专家数据被污染：有一条轨迹包含失败行为，被剔除。",
+    "拧瓶盖任务的示范里带有成功后的复位动作，结果教会了策略把做好的事情撤销。他们手工裁掉了。",
+    "同一任务有两种做法：831 条装电池示范里约 62 条用的是少见的左侧插入。",
+    "第二阶段没有超过第一阶段：迭代后训练的分数比第一阶段低 1.4 和 7.7 分，原因未确定。"]},
+  {id:"r-w-lessons", lab:"判断", title:"这份报告对数据 PM 的四个启示", list:[
+    "失败数据“有供给，但没人会用”。光生产失败数据不够，要配套说明它该怎么被消费，否则买方会直接丢掉。",
+    "示范的边界要标清楚：任务在哪一帧算完成，之后的复位动作要么切掉，要么单独打标。",
+    "人介入数据的价值取决于切换点的处理，这是采集管线的设计问题，不是标注问题。",
+    "同一任务的多种策略要显式标注，否则模型会学成两者的平均。"]}
+ ]},
+
+ {title:"对分层判断的修正", intro:"把 code2 4D 放回五层能力栈里看。这一节全部是我的判断。", blocks:[
+  {id:"r-s-place", lab:"判断", title:"code2 4D 在五层里的位置", body:[
+    "它和机器人线共用 L3（写代码、看画面、再改）和 L2（验证做对了没有）。区别是它没有 L1：执行端是渲染器和物理引擎，不是机械臂，所以没有真机的成本和损耗，判分可以做成确定性的。",
+    "它的产出又是机器人线的原料：可进仿真的资产和场景对应 L0，可交互的环境对应 L3。Moonlake 正好横跨这两条线。"]},
+  {id:"r-s-why", lab:"判断", title:"为什么一个实验室会同时关心这两条线", body:[
+    "对模型来说它们是同一种能力的两个出口。对数据来说，code2 4D 是便宜的那一个：不需要机器人，可以大规模并行，可以自动判分。先在 code2 4D 上把“看懂空间和时间、验证自己做对了没有”练出来，再迁移到机器人，是一条合理的路径。",
+    "这只是推断。没有任何实验室公开说过自己这样做。"]},
+  {id:"r-s-l2", lab:"判断", title:"“L2 最值得押”这个判断更强了，但要改一个字", list:[
+    "更强的证据：code2 4D 的每个 bench 都把验证列为核心难题；Anthropic 的具身安全研究把感知和状态跟踪列为首要失败原因；机器人 bench 里的虚假完成率是 24% 到 39%。",
+    "要改的地方：我原来说的是“视频和空间标注”。更准确的说法是验证器和判分数据，也就是能确定地回答“这个场景、这段动画、这次操作到底对不对”的东西。",
+    "在 code2 4D 里这类数据有天然优势：真值可以从引擎状态里直接读出来，不需要人标。"]},
+  {id:"r-s-products", lab:"判断", title:"如果你负责这条线，可交付物大概是三类", list:[
+    "任务加验证器：一个任务描述，配一套能在引擎里自动运行的检查。这同时是 bench 和训练环境。",
+    "专家轨迹：美术或技术美术在工具里的操作过程，带每一步的意图。Moonlake 走的是这条路。",
+    "资产和场景：带物理属性、授权干净、能被上面两类直接使用。"]},
+  {id:"r-s-ask", lab:"行动", title:"可以带去问 +1 的五个问题", list:[
+    "我们做 code2 4D 的数据，是为了这项能力本身，还是为了给视频模型或机器人造合成数据？",
+    "我们的 bench 用哪一种判分：VLM 判官、引擎状态检查，还是两者组合？判官和人的一致率目标是多少？",
+    "时间轴这一维我们打算做到多深：只要画面在动，还是要求运动来自物理解算？",
+    "专家轨迹从哪里来：自己招美术，还是找供应商？资产授权谁负责？",
+    "失败和纠错数据，我们的模型团队现在用得上吗？"]},
+  {id:"r-s-unverified", lab:"缺口", title:"仍然没有证实的", list:[
+    "Arkevo 是什么。",
+    "Fable 5.2 的 RoboDojo 成绩用的是什么脚手架。",
+    "GPT-6.3 Astra 的系统卡原文，以及它在任何机器人 bench 上的官方或可核实成绩。",
+    "WorldEngine 的创始人、融资、客户、价格和采集地点。",
+    "是否有实验室用模型生成的 3D 或 4D 内容训练视频模型或世界模型。",
+    "4DCodeBench、Frontier3DBench、CutsceneBench 的细节，我只读到摘要。"]}
+ ]}
+];
+
+var RSOURCES = [
+ ["Anthropic：Claude Fable 5.2 与 Mythos 5.2 发布文章","https://www.anthropic.com/news/claude-fable-and-mythos-5-2"],
+ ["Anthropic：Claude Fable 产品页","https://www.anthropic.com/claude/fable"],
+ ["Anthropic：Fable 5.2 / Mythos 5.2 系统卡","https://www.anthropic.com/document/claude-fable-5-2-mythos-5-2-system-card"],
+ ["Anthropic：Helpful, Honest, and Harmless Robots","https://alignment.anthropic.com/2026/hhh-robots/"],
+ ["Anthropic：How Claude performs on robotics tasks","https://www.anthropic.com/research/claude-plays-robotics"],
+ ["Anthropic：Claude electronics design","https://www.anthropic.com/research/claude-electronics-design"],
+ ["OpenAI：Introducing GPT-6.3 Astra","https://openai.com/index/introducing-gpt-6-3-astra/"],
+ ["OpenAI：视频理解工具文档","https://developers.openai.com/api/docs/guides/tools-video-understanding"],
+ ["OpenAI：Persistent reasoning 文档","https://developers.openai.com/api/docs/guides/persistent-reasoning"],
+ ["OpenAI：GPT-6 Astra 发布文章","https://openai.com/index/gpt-6-astra/"],
+ ["OpenAI：欧盟 AI 法案训练内容摘要","https://cdn.openai.com/pdf/gpt-6-astra-eu-ai-act-public-summary-of-training-content.pdf"],
+ ["OpenAI：马自达案例","https://openai.com/index/mazda-openai-automotive-design-astra/"],
+ ["Zvi：Astra 6.3 系统卡解读（二手）","https://thezvi.substack.com/p/astra-63-the-system-card"],
+ ["PhysEvo","https://arxiv.org/abs/2610.08995"],
+ ["BlenderWorld","https://arxiv.org/abs/2610.23986"],
+ ["PhysCodeGym","https://arxiv.org/html/2610.17288"],
+ ["4DCodeBench","https://arxiv.org/abs/2610.03715"],
+ ["SimWorlds / 4DBuildBench","https://arxiv.org/html/2607.01766"],
+ ["ExeWorldBench","https://arxiv.org/html/2610.15166v2"],
+ ["DyCraft / DyBench","https://arxiv.org/html/2610.40754"],
+ ["CraftBench-UE","https://arxiv.org/abs/2609.23142"],
+ ["Code4Scene","https://arxiv.org/html/2609.36777"],
+ ["CUA-bench Work","https://www.vals.ai/benchmarks/cua_work"],
+ ["BlenderGym","https://blendergym.github.io"],
+ ["SimuScene","https://arxiv.org/html/2602.10840"],
+ ["Moonlake：3D Agent","https://moonlakeai.com/blog/3d-agent"],
+ ["WorldEngine：公司主页","https://worldengine.ai/story.html"],
+ ["WorldEngine：招聘页","https://jobs.ashbyhq.com/worldengine"],
+ ["WEB-1K 数据集项目页","https://web-realworld-dataset-benchmark.github.io"],
+ ["RSS 2026 后训练研讨会与挑战赛","https://posttraining-for-robotics.github.io/"],
+ ["RSS 挑战赛第一阶段数据集","https://huggingface.co/datasets/Posttraining-RFM-RSS2026/Challenge-phase1-dataset"],
+ ["东京大学冠军队技术报告","https://takehirohara.github.io/rss_2026_workshop_posttraining/"],
+ ["ARR Club：WorldEngine（二手，未证实）","https://www.arr.club/worldengine/worldengine-arr-hit-100m-in-10-months"],
+ ["Crunchbase News：Maxinsights 种子轮","https://news.crunchbase.com/venture/interesting-startup-deals-robots-ai-gaming-clean-tech/"]
+];
+
 var SOURCES = [
  ["元分析：How Much Has Embodied AI Progressed?","https://arxiv.org/abs/2611.37509"],
  ["The Bitter Lesson Comes to Robotics","https://arxiv.org/pdf/2610.25287"],
@@ -293,6 +594,7 @@ var SOURCES = [
 
 /* ---------- 内容：词表 ---------- */
 var GROUPS = [
+ ["c4d","Code2 4D","12 月 16 日新增"],
  ["sim","仿真与物理","对应 L0"],
  ["control","运动与控制","对应 L1"],
  ["percept","感知与验证","对应 L2"],
@@ -316,6 +618,25 @@ var TERMS = [
  ["engine","物理引擎","Physics engine","sim","负责算物理的仿真软件，如 MuJoCo、Isaac Sim、Newton。","不同引擎对接触的处理不同，bench 结果未必可以互换。"],
  ["privileged","特权信息","Privileged state","sim","仿真里才有的“上帝视角”数据，比如物体的精确位置。","bench 是否把它给模型直接决定难度，真机上拿不到。"],
 
+ ["code4d","Code2 4D","Code-to-4D","c4d","用代码在 Blender、Unreal 这类 3D 工具里搭出场景，再加上时间轴，渲染成动画或视频。4D 就是三维加时间。","这是你 +1 说的“4D”。厂商官方并不用这个词，Anthropic 说的是“用代码做仿真和动画”，社区常叫 code-to-video。",[
+   "它和文生视频的区别：文生视频直接生成像素，每一帧是“画”出来的。Code2 4D 生成的是一个可编辑的 3D 工程，物体、相机、灯光、运动都是明确的对象，视频只是渲染结果。",
+   "为什么重要：产出物有真值。物体在哪、怎么动，可以从引擎里直接读出来，不需要人标。这让它既能当产品能力，也能当合成数据的来源，还能当空间和物理理解的考题。",
+   "它和机器人线的关系：两者共用“写代码、看画面、再改”这个循环。区别是执行端是渲染器和物理引擎，不是机械臂。"]],
+ ["bpy","Blender Python（bpy）","bpy","c4d","Blender 的 Python 接口。几乎所有界面上能做的操作都能用它写成脚本。","模型操作 Blender 的主要方式。Unreal 里对应的是 C++、Blueprint 和编辑器 Python。"],
+ ["headless","无界面运行","Headless","c4d","不打开图形界面，直接在命令行里跑 Blender 或引擎。","批量生成和自动判分都靠它，是数据管线能不能放量的前提。"],
+ ["keyframe","关键帧与物理解算","Keyframe vs. simulation","c4d","让物体动起来的两种办法。关键帧是手工指定某一时刻的位置，中间自动补；物理解算是设好质量、力和约束，让引擎算出运动。","只看画面分不出这两种。PhysCodeGym 规定运动必须来自解算器，就是为了防止模型“摆拍”。"],
+ ["rig","绑定","Rigging","c4d","给角色或机构装上骨骼和控制器，让它能被驱动着动起来。","动画类任务的前置步骤，也是目前 bench 里判官基本不检查的部分。"],
+ ["renderloop","渲染回看","Render-in-the-loop","c4d","模型写完代码后把场景渲染成图，自己看一眼，再决定怎么改。","能不能回看、能看几次，是脚手架里对分数影响最大的设置之一。"],
+ ["vlmjudge","VLM 判官","VLM judge","c4d","用一个视觉语言模型看渲染结果，按评分标准打分。","覆盖面广但不够可靠：与人的一致率约 83% 到 88%，分数接近时更低。"],
+ ["rubric","评分细则","Rubric","c4d","把“做得好不好”拆成一条条可以逐项判断的标准。","BlenderWorld 有 2,651 条。很多是模型起草的，没有经过美术审核，这本身是质量风险。"],
+ ["audit","引擎状态审计","Engine-state audit","c4d","不看画面，直接读引擎里的数据来判断：物体是否存在、是否启用了物理、是否发生了碰撞。","最硬的判分方式，能识破摆拍。代价是任务必须能被写成明确的检查条件。"],
+ ["penetration","穿模","Penetration","c4d","两个物体互相穿进对方体内。类似的还有悬浮：物体没有支撑却停在半空。","最常见的物理错误，可以自动检测。DyBench 里裸 agent 的穿模率是 80.1%。"],
+ ["usd","USD","Universal Scene Description","c4d","一种描述 3D 场景的开放文件格式，能分层存放几何、材质、物理属性。","可仿真资产的常见交付格式。"],
+ ["blueprint","Blueprint","Blueprint","c4d","Unreal 的可视化脚本系统，用连线的节点代替代码。","模型在 Blueprint 上明显比 C++ 差：通过了资产检查的 Blueprint 有 42% 到 50% 运行时失败。"],
+ ["mcp","MCP","Model Context Protocol","c4d","让模型调用外部工具的一种标准接口。","BlenderWorld、CraftBench-UE、EmbodiVerse 都用它把 Blender、Unreal 或机器人暴露给模型。"],
+
+ ["hil","人介入纠正","Human-in-the-loop, HIL","data","策略自己执行时，人在它快要失败的时候接管，把任务做完。","这类数据比纯示范更有针对性，但切换点上的动作突变会带来质量问题。"],
+ ["failuredata","失败数据","Failure data","data","策略或人没做成的轨迹。","有供给但少有人会用：RSS 挑战赛的冠军队完全没用上它。"],
  ["dof","自由度","DoF","control","机器人能独立运动的关节数。","数据的动作维度由它决定，比如双臂 YAM 是 14 维。"],
  ["eef","末端执行器","End-effector, EEF","control","机械臂最末端干活的部分，通常是夹爪。它的位置加朝向叫末端位姿。","move_eef 这类接口就是直接指定它去哪。"],
  ["ik","逆运动学","Inverse kinematics, IK","control","已知末端要到哪个位姿，反算各个关节该转多少度。","高层接口通常把它包掉了，所以模型不用管关节。"],
@@ -328,7 +649,7 @@ var TERMS = [
  ["dexterous","灵巧操作","Dexterous manipulation","control","用多指手而不是二指夹爪做精细动作。","目前多数 bench 不覆盖，是下一阶段的难点。"],
  ["planning","运动规划","Motion planning","control","算出一条不撞东西的路径，从 A 到 B。","成熟的经典算法，现在常作为工具给 agent 调用。"],
 
- ["4d","4D 理解（时空理解）","4D / spatiotemporal","percept","理解三维空间加时间：物体在哪、怎么动、先后发生了什么。","这大概率是你 +1 说的“4D”，是 L2 的核心能力。Anthropic 没有这个官方说法，是我的推断。"],
+ ["stu","时空理解","Spatiotemporal understanding","percept","理解三维空间加时间：物体在哪、怎么动、先后发生了什么。","L2 的核心能力。注意它和 Code2 4D 不是一回事：这是“看懂”，那是“造出来”。"],
  ["success","成功判定","Success detection","percept","判断任务到底做完没有。","模型会把没完成说成完成。自动判分器和这类数据是 L2 的主要缺口。"],
  ["grounding","视觉定位","Visual grounding","percept","把语言里说的东西对应到图像中的具体位置。","agent 写代码之前必须先做对这一步。"],
  ["pose","位姿估计","Pose estimation","percept","从图像判断物体的位置和朝向。","过去靠专用模型，现在正被通用模型吸收。"],
@@ -472,6 +793,12 @@ function annoPanel(target, kind, label, scopeEl){
 var FLAGS=[["unclear","不懂"],["key","重点"],["ok","已懂"]];
 function buildBlock(b){
   var key="b-"+b.id, body=h("div",{class:"body"});
+  if(b.pre) b.pre.forEach(function(t){ body.appendChild(h("p",null,t)); });
+  if(b.table){
+    var tb=h("table",null, h("thead",null, h("tr",null, b.table.head.map(function(c){ return h("th",null,c); }))),
+      h("tbody",null, b.table.rows.map(function(r){ return h("tr",null, r.map(function(c){ return h("td",null,c); })); })));
+    body.appendChild(h("div",{class:"tscroll"},tb));
+  }
   if(b.rows){ var dl=h("dl"); b.rows.forEach(function(r){ dl.appendChild(h("dt",null,r[0])); dl.appendChild(h("dd",null,r[1])); }); body.appendChild(dl); }
   if(b.body) b.body.forEach(function(t){ body.appendChild(h("p",null,t)); });
   if(b.list){ var ul=h("ul"); b.list.forEach(function(t){ ul.appendChild(h("li",null,t)); }); body.appendChild(ul); }
@@ -497,16 +824,20 @@ function buildBlock(b){
   return el;
 }
 var onlyUnclear=false, blockEls=[];
-function buildNotes(){
-  var root=document.getElementById("notes-root");
-  NOTES.forEach(function(sec){
+function buildSections(data, rootId, sources, srcId){
+  var root=document.getElementById(rootId);
+  data.forEach(function(sec){
     var s=h("section",null, h("div",{class:"sec-head"}, h("h2",null,sec.title), sec.intro? h("p",null,sec.intro):null));
     sec.blocks.forEach(function(b){ var el=buildBlock(b); blockEls.push([b,el]); s.appendChild(el); });
     root.appendChild(s);
   });
-  var src=document.getElementById("sources");
+  var src=document.getElementById(srcId);
   src.appendChild(h("strong",null,"来源"));
-  SOURCES.forEach(function(p){ src.appendChild(h("a",{href:p[1],rel:"noopener"},p[0])); });
+  sources.forEach(function(p){ src.appendChild(h("a",{href:p[1],rel:"noopener"},p[0])); });
+}
+function buildNotes(){
+  buildSections(NOTES,"notes-root",SOURCES,"sources");
+  buildSections(RESEARCH,"research-root",RSOURCES,"research-sources");
 }
 function openQuestions(){
   return Object.keys(cache.annos).map(function(id){ return cache.annos[id]; }).filter(function(a){ return a && !a.resolved; })
@@ -650,11 +981,11 @@ function refreshGlossary(){
 /* ---------- 视图切换与启动 ---------- */
 function refreshAll(){ refreshers.forEach(function(f){ f(); }); refreshNotesBar(); refreshGlossary(); }
 function route(){
-  var g = location.hash==="#glossary";
-  document.getElementById("view-notes").hidden=g;
-  document.getElementById("view-glossary").hidden=!g;
-  document.getElementById("tab-notes")[g?"removeAttribute":"setAttribute"]("aria-current","page");
-  document.getElementById("tab-glossary")[g?"setAttribute":"removeAttribute"]("aria-current","page");
+  var cur = location.hash==="#glossary" ? "glossary" : (location.hash==="#research" ? "research" : "notes");
+  ["notes","research","glossary"].forEach(function(v){
+    document.getElementById("view-"+v).hidden = v!==cur;
+    document.getElementById("tab-"+v)[v===cur?"setAttribute":"removeAttribute"]("aria-current","page");
+  });
 }
 loadLS();
 buildNotes();
